@@ -181,10 +181,10 @@ public static class ColorMatrixBuilder
                 return m;
 
             case ColorFilterMode.EnemyHighlight:
-                // Competitive FPS filter: emphasizes red/amber/yellow silhouettes while keeping neutral backgrounds calm
-                m[0, 0] = 1.24f; m[0, 1] = -0.08f; m[0, 2] = -0.06f;
-                m[1, 0] = -0.04f; m[1, 1] = 1.06f; m[1, 2] = -0.04f;
-                m[2, 0] = -0.06f; m[2, 1] = -0.04f; m[2, 2] = 0.96f;
+                // Competitive FPS filter: emphasizes red/amber/yellow silhouettes while keeping neutral grays/whites balanced
+                m[0, 0] = 1.36f;  m[0, 1] = -0.10f; m[0, 2] = -0.10f;
+                m[1, 0] = -0.18f; m[1, 1] = 1.16f;  m[1, 2] = -0.04f;
+                m[2, 0] = -0.18f; m[2, 1] = -0.06f; m[2, 2] = 1.14f;
                 return m;
 
             case ColorFilterMode.ProtanopiaAssist:

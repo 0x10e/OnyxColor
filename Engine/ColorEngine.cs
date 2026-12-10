@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using Microsoft.Win32;
 using OnyxColor.Models;
 using OnyxColor.Native;
@@ -20,6 +21,7 @@ public sealed record EngineStatus(
 public sealed class ColorEngine : IDisposable
 {
     private readonly Action<Action> _invokeOnUi;
+    private readonly WindowMagnifierOverlay? _windowOverlay;
     private readonly Dictionary<string, GammaRamp> _originalRamps = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sync = new();
     private List<DisplayInfo> _displays = [];
@@ -34,18 +36,21 @@ public sealed class ColorEngine : IDisposable
     private bool _isEnabled = true;
     private bool _isComparingOriginal;
     private string? _targetDisplayDevice;
+    private IntPtr _scopedWindowHwnd;
 
     public event Action? DisplaysChanged;
 
     public bool MagnificationReady => _magInitialized;
     public bool LastMatrixApplied { get; private set; }
     public bool LastLutApplied { get; private set; }
+    public bool IsWindowScopedActive => _windowOverlay?.IsActive == true;
     public GpuAdapterInfo PrimaryGpu => _primaryGpu;
     public IReadOnlyList<DisplayInfo> Displays => _displays;
 
-    public ColorEngine(Action<Action>? invokeOnUi = null)
+    public ColorEngine(Action<Action>? invokeOnUi = null, Dispatcher? uiDispatcher = null)
     {
         _invokeOnUi = invokeOnUi ?? (action => action());
+        _windowOverlay = uiDispatcher is not null ? new WindowMagnifierOverlay(uiDispatcher) : null;
         _primaryGpu = DxgiApi.GetPrimaryGpu();
         RefreshDisplays(captureOriginalRamps: true);
 
@@ -92,7 +97,13 @@ public sealed class ColorEngine : IDisposable
         }
     }
 
-    public void Apply(ColorProfile profile, bool enabled, string? targetDisplayDevice = null, bool comparingOriginal = false, double adaptiveExtraBoost = 0.0)
+    public void Apply(
+        ColorProfile profile,
+        bool enabled,
+        string? targetDisplayDevice = null,
+        bool comparingOriginal = false,
+        double adaptiveExtraBoost = 0.0,
+        IntPtr scopedWindowHwnd = default)
     {
         lock (_sync)
         {
@@ -103,24 +114,51 @@ public sealed class ColorEngine : IDisposable
             _isEnabled = enabled;
             _targetDisplayDevice = targetDisplayDevice;
             _isComparingOriginal = comparingOriginal;
+            _scopedWindowHwnd = scopedWindowHwnd;
 
             bool shouldApply = enabled && !comparingOriginal;
+            string? effectiveLutDevice = targetDisplayDevice;
 
             // 1. DWM 5x5 Color Matrix (NVIDIA / AMD / Intel via Magnification.dll)
             if (_magInitialized)
             {
-                var matrix = shouldApply
-                    ? ColorMatrixBuilder.Build(profile)
-                    : (_hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity());
-                LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
+                if (shouldApply && scopedWindowHwnd != IntPtr.Zero && _windowOverlay is not null)
+                {
+                    var matrix = ColorMatrixBuilder.Build(profile);
+                    // Keep full desktop / secondary monitors at original untouched matrix
+                    var restoreMat = _hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity();
+                    MagnificationApi.MagSetFullscreenColorEffect(ref restoreMat);
+
+                    // Scope 5x5 matrix strictly to the active game window rectangle
+                    bool scopedOk = _windowOverlay.ApplyToWindow(scopedWindowHwnd, matrix);
+                    if (scopedOk)
+                    {
+                        LastMatrixApplied = true;
+                        effectiveLutDevice = DisplayDiscoveryApi.GetDeviceNameForWindow(scopedWindowHwnd) ?? targetDisplayDevice;
+                    }
+                    else
+                    {
+                        // Fallback if window is minimized / exclusive fullscreen
+                        LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
+                    }
+                }
+                else
+                {
+                    _windowOverlay?.Hide();
+                    var matrix = shouldApply
+                        ? ColorMatrixBuilder.Build(profile)
+                        : (_hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity());
+                    LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
+                }
             }
             else
             {
+                _windowOverlay?.Hide();
                 LastMatrixApplied = false;
             }
 
             // 2. Per-Monitor 16-bit Hardware Gamma LUT (gdi32.dll SetDeviceGammaRamp)
-            ApplyLutInternal(profile, shouldApply, targetDisplayDevice, adaptiveExtraBoost);
+            ApplyLutInternal(profile, shouldApply, effectiveLutDevice, adaptiveExtraBoost);
         }
     }
 
@@ -136,7 +174,10 @@ public sealed class ColorEngine : IDisposable
             _lastAdaptiveBoost = adaptiveExtraBoost;
             bool shouldApply = _isEnabled && !_isComparingOriginal;
             if (!shouldApply) return;
-            ApplyLutInternal(_lastProfile, true, _targetDisplayDevice, adaptiveExtraBoost);
+            string? effectiveDevice = _scopedWindowHwnd != IntPtr.Zero
+                ? (DisplayDiscoveryApi.GetDeviceNameForWindow(_scopedWindowHwnd) ?? _targetDisplayDevice)
+                : _targetDisplayDevice;
+            ApplyLutInternal(_lastProfile, true, effectiveDevice, adaptiveExtraBoost);
         }
     }
 
@@ -170,13 +211,14 @@ public sealed class ColorEngine : IDisposable
 
     public void ReapplyCurrent()
     {
-        Apply(_lastProfile, _isEnabled, _targetDisplayDevice, _isComparingOriginal, _lastAdaptiveBoost);
+        Apply(_lastProfile, _isEnabled, _targetDisplayDevice, _isComparingOriginal, _lastAdaptiveBoost, _scopedWindowHwnd);
     }
 
     public void RestoreSystemDefaults()
     {
         lock (_sync)
         {
+            _windowOverlay?.Hide();
             if (_magInitialized)
             {
                 var restoreMat = _hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity();
@@ -201,6 +243,12 @@ public sealed class ColorEngine : IDisposable
 
     public bool SetMonitorHardwareContrast(DisplayInfo display, uint value) =>
         DdcCiApi.TrySetContrast(display.HMonitor, value);
+
+    public (bool BrightnessOk, bool ContrastOk) ApplyMonitorHardwareSettings(DisplayInfo display, uint? brightness, uint? contrast) =>
+        DdcCiApi.TryApplySettings(display.HMonitor, brightness, contrast);
+
+    public int ApplyMonitorVcpBatch(DisplayInfo display, IReadOnlyDictionary<byte, uint> changes) =>
+        DdcCiApi.TryApplyVcpBatch(display.HMonitor, changes);
 
     private void OnSystemDisplayChanged(object? sender, EventArgs e)
     {
@@ -239,6 +287,7 @@ public sealed class ColorEngine : IDisposable
 
             SystemEvents.DisplaySettingsChanged -= OnSystemDisplayChanged;
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+            _windowOverlay?.Dispose();
 
             if (restoreDefaults)
             {

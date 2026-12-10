@@ -7,7 +7,7 @@
   </p>
   <p>
     Works on <strong>NVIDIA</strong>, <strong>AMD</strong>, and <strong>Intel</strong> GPUs using native Windows graphics APIs.<br />
-    Pure black minimalist interface · 0–300% Digital Vibrance · Right-Panel Game Detection · ~5 MB RAM · 0% Idle CPU
+    Pure black minimalist interface · 0–300% Digital Vibrance · Window-Scoped Game Profiles · Full Monitor DDC/CI · ~5 MB RAM · 0% Idle CPU
   </p>
 
   <p>
@@ -77,17 +77,23 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 ### 3. Dedicated Game Detection (`Games` Tab)
 
-- **Official Game Icons & Clean Discovery** — Click **`Detect Games`** in the dedicated **`Games`** tab to discover installed **Steam**, **Epic Games**, and **Riot Games** titles with official high-res Steam/shell icons, or add any app via **`+ .exe`** or **`Running`**.
+- **Installed-Only Game Discovery & Open File Location** — Click **`Detect Games`** in the dedicated **`Games`** tab to scan **only physically installed** Steam, Epic Games, and Riot Games titles with verified `.exe` paths, official high-res icons, and a 1-click **`Open File Location`** button. Uninstalled titles and non-game tools are automatically filtered out.
+- **Window-Only Game Isolation** — Enable **`Apply Only to Game Window`** (on by default) so Digital Vibrance and color settings apply strictly to the active game's window rectangle via click-through DWM Magnification, leaving secondary monitors and other desktop windows completely untouched.
 - **Active Only When a Game Is Open** — Enable **`Active only when a game is open`** to keep your normal desktop colors untouched and activate OnyxColor exclusively while one of your configured games is running in the foreground.
 - **No Forced Presets** — Built-in color modes stay clean and neutral (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono`). Detected games remain unconfigured until you click **`Tune`** to create a personal profile for that game.
 - **Zero-CPU Auto-Switch** — Powered by Win32 `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (0% idle CPU). Applies your tuned profile when the game gains focus and restores your desktop profile on Alt+Tab.
 - **Custom Taskbar Tray Menu** — Right-clicking the system tray icon shows your **Auto Game Detection** switch, your configured games with their real icons, quick presets, startup toggle, and exit.
 
-### 4. Multi-Monitor, DDC/CI & Filters (`Display & Filters` Tab)
+### 4. Multi-Monitor, Comprehensive DDC/CI & Filters (`Display & Filters` Tab)
 
-- **Target Monitor Selection** — Choose all monitors in sync or target an individual monitor for 16-bit LUT and DDC/CI control.
-- **Physical Monitor Control (DDC/CI)** — Adjusts physical monitor backlight brightness and OSD contrast over the display cable (`dxva2.dll`) on supported monitors.
-- **Color Filters** — Normal, **Enemy Highlight (FPS)**, Monochrome, Invert, Sepia, Protanopia, Deuteranopia, and Tritanopia assists.
+- **Target Monitor Selection** — Choose all monitors in sync or target an individual monitor for 16-bit LUT and DDC/CI hardware control.
+- **Comprehensive Physical Monitor Control (MCCS DDC/CI)** — Automatically probes your connected display's MCCS capabilities and exposes every hardware control your panel supports: Backlight Brightness, Hardware Contrast, Hardware RGB Gain, Hardware RGB Black Level, Sharpness, Saturation, Speaker Volume, Color Temperature Preset, Picture Mode, and Input Source.
+- **Automatic Hardware Backup & Staged Save/Restore** — OnyxColor automatically snapshots your monitor's original hardware VCP values to `%LOCALAPPDATA%\OnyxColor\monitor-backups.json`. Adjusting sliders stages your changes without spamming the monitor bus; click **`Save & Apply`** to commit cleanly, **`Save Backup`** to snapshot a new baseline, or **`Restore Backup`** at any time to revert your monitor to its saved hardware state.
+- **Color Filters** — Normal, **Enemy Highlight (FPS)**, Monochrome, Invert, Sepia, Protanopia, Deuteranopia, and Tritanopia assists — all work immediately on screen even when `Active only when a game is open` is enabled.
+
+### 5. Organized Local Storage (`%LOCALAPPDATA%\OnyxColor`)
+
+- All configuration is stored cleanly in `%LOCALAPPDATA%\OnyxColor` across separate atomic JSON files (`settings.json`, `games.json`, `profiles.json`, `monitor-backups.json`) with a 1-click **`Open Folder`** button in Settings.
 
 ### 5. Customizable Per-Mode Hotkeys & Settings (`Hotkeys` & `Settings` Tabs)
 

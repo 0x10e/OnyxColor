@@ -59,7 +59,19 @@ public static partial class GameScannerService
         "Aseprite",
         "3DMark",
         "Godot Engine",
-        "tModLoader"
+        "tModLoader",
+        "Soundpad",
+        "ShareX",
+        "Voicemod",
+        "Borderless Gaming",
+        "FPS Monitor",
+        "DisplayFusion",
+        "VTube Studio",
+        "Streamlabs",
+        "Krita",
+        "RPG Maker",
+        "GameMaker",
+        "Substance 3D"
     ];
 
     private static readonly string[] IgnoredExeFragments =
@@ -67,13 +79,22 @@ public static partial class GameScannerService
         "unins", "crash", "report", "redist", "vcredist", "dxsetup", "ue4prereq",
         "ueprereq", "easyanticheat", "battleye", "beclient", "launcher", "updater",
         "setup", "install", "helper", "cefprocess", "webhelper", "vc_redist", "dotnet",
-        "activation", "cleanup", "benchmark", "config", "server", "srcds", "compiler"
+        "activation", "cleanup", "benchmark", "config", "server", "srcds", "compiler",
+        "qc_eyes", "hammer", "studiomdl", "vbsp", "vrad", "vvis", "vpk", "vtex",
+        "vtf2tga", "bspzip", "dmxconvert", "dmxedit", "elementviewer", "hlfaceposer",
+        "hlmv", "motionmapper", "glview", "mksheet", "simdtest", "shadercompile",
+        "makescenesimage", "pfm2tgas", "height2normal", "height2ssbump", "normal2ssbump"
     ];
 
     private static readonly Dictionary<string, string> KnownPreferredExes =
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["Counter-Strike 2"] = "cs2.exe",
+            ["Counter-Strike: Source"] = "cstrike_win64.exe",
+            ["Team Fortress 2"] = "tf_win64.exe",
+            ["Garry's Mod"] = "gmod.exe",
+            ["Left 4 Dead 2"] = "left4dead2.exe",
+            ["Half-Life 2"] = "hl2.exe",
             ["VALORANT"] = "VALORANT-Win64-Shipping.exe",
             ["Apex Legends"] = "r5apex.exe",
             ["PUBG: BATTLEGROUNDS"] = "TslGame.exe",
@@ -94,26 +115,46 @@ public static partial class GameScannerService
             ["DayZ"] = "DayZ_x64.exe"
         };
 
+    public static bool IsExcludedAppName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) &&
+        ExcludedSteamNames.Any(ex => name.Contains(ex, StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsValidInstalledRule(GameProfileRule rule)
+    {
+        if (string.IsNullOrWhiteSpace(rule.ExecutablePath)) return false;
+        if (!File.Exists(rule.ExecutablePath)) return false;
+        if (IsExcludedAppName(rule.GameName)) return false;
+        string exeLower = Path.GetFileName(rule.ExecutablePath).ToLowerInvariant();
+        if (IgnoredExeFragments.Any(f => exeLower.Contains(f))) return false;
+        return true;
+    }
+
     public static List<GameProfileRule> ScanInstalledGames()
     {
         var found = new List<GameProfileRule>();
         var seenExes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         void TryAdd(string name, string exeFullPath, string? iconPath, string source)
         {
+            // Strict physical verification: only include games whose .exe actually exists on disk!
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(exeFullPath)) return;
+            if (!File.Exists(exeFullPath)) return;
+            if (IsExcludedAppName(name)) return;
+
             string cleanExe = Path.GetFileName(exeFullPath).Trim();
             if (!cleanExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-                cleanExe += ".exe";
+                return;
 
             string key = cleanExe[..^4].ToLowerInvariant();
-            if (seenExes.Add(key))
+            string cleanName = name.Trim();
+            if (seenExes.Add(key) && seenNames.Add(cleanName))
             {
                 found.Add(new GameProfileRule
                 {
-                    GameName = name.Trim(),
+                    GameName = cleanName,
                     ProcessName = cleanExe,
-                    ExecutablePath = File.Exists(exeFullPath) ? exeFullPath : string.Empty,
+                    ExecutablePath = Path.GetFullPath(exeFullPath),
                     IconPath = !string.IsNullOrWhiteSpace(iconPath) && File.Exists(iconPath) ? iconPath : string.Empty,
                     Source = source,
                     PresetName = string.Empty,
@@ -270,10 +311,19 @@ public static partial class GameScannerService
                         string appId = AcfAppIdRegex().Match(content).Groups[1].Value.Trim();
                         string name = AcfNameRegex().Match(content).Groups[1].Value.Trim();
                         string installDir = AcfInstallDirRegex().Match(content).Groups[1].Value.Trim();
+                        string stateFlagsStr = AcfStateFlagsRegex().Match(content).Groups[1].Value.Trim();
+                        string sizeStr = AcfSizeOnDiskRegex().Match(content).Groups[1].Value.Trim();
+
                         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(installDir))
                             continue;
 
-                        if (ExcludedSteamNames.Any(ex => name.Contains(ex, StringComparison.OrdinalIgnoreCase)))
+                        // Require Steam StateFullyInstalled bit (4) and non-zero SizeOnDisk
+                        if (int.TryParse(stateFlagsStr, out int stateFlags) && (stateFlags & 4) == 0)
+                            continue;
+                        if (long.TryParse(sizeStr, out long sizeOnDisk) && sizeOnDisk <= 0)
+                            continue;
+
+                        if (IsExcludedAppName(name))
                             continue;
 
                         string gameFolder = Path.Combine(steamapps, "common", installDir);
@@ -282,7 +332,7 @@ public static partial class GameScannerService
 
                         string? preferred = KnownPreferredExes.TryGetValue(name, out var hintExe) ? hintExe : null;
                         string? bestExePath = FindPrimaryExecutablePath(gameFolder, name, preferred);
-                        if (string.IsNullOrWhiteSpace(bestExePath))
+                        if (string.IsNullOrWhiteSpace(bestExePath) || !File.Exists(bestExePath))
                             continue;
 
                         // Look up official Steam icon from Steam's local librarycache!
@@ -345,6 +395,9 @@ public static partial class GameScannerService
                 {
                     using var doc = JsonDocument.Parse(File.ReadAllText(file));
                     var root = doc.RootElement;
+                    if (root.TryGetProperty("bIsIncompleteInstall", out var incEl) && incEl.ValueKind == JsonValueKind.True)
+                        continue;
+
                     string name = root.TryGetProperty("DisplayName", out var nEl) ? nEl.GetString() ?? "" : "";
                     string installLoc = root.TryGetProperty("InstallLocation", out var lEl) ? lEl.GetString() ?? "" : "";
                     string launchExe = root.TryGetProperty("LaunchExecutable", out var eEl) ? eEl.GetString() ?? "" : "";
@@ -361,7 +414,7 @@ public static partial class GameScannerService
                         fullExe = FindPrimaryExecutablePath(installLoc, name, preferred);
                     }
 
-                    if (!string.IsNullOrWhiteSpace(fullExe))
+                    if (!string.IsNullOrWhiteSpace(fullExe) && File.Exists(fullExe))
                         onFound(name, fullExe, null, "Epic");
                 }
                 catch { }
@@ -382,17 +435,17 @@ public static partial class GameScannerService
                 string valDir = Path.Combine(riotRoot, "VALORANT");
                 if (Directory.Exists(valDir))
                 {
-                    string? valExe = FindPrimaryExecutablePath(valDir, "VALORANT", "VALORANT-Win64-Shipping.exe")
-                        ?? Path.Combine(valDir, "live", "VALORANT.exe");
-                    onFound("VALORANT", valExe, null, "Riot");
+                    string? valExe = FindPrimaryExecutablePath(valDir, "VALORANT", "VALORANT-Win64-Shipping.exe");
+                    if (!string.IsNullOrWhiteSpace(valExe) && File.Exists(valExe))
+                        onFound("VALORANT", valExe, null, "Riot");
                 }
 
                 string lolDir = Path.Combine(riotRoot, "League of Legends");
                 if (Directory.Exists(lolDir))
                 {
-                    string? lolExe = FindPrimaryExecutablePath(lolDir, "League of Legends", "League of Legends.exe")
-                        ?? Path.Combine(lolDir, "Game", "League of Legends.exe");
-                    onFound("League of Legends", lolExe, null, "Riot");
+                    string? lolExe = FindPrimaryExecutablePath(lolDir, "League of Legends", "League of Legends.exe");
+                    if (!string.IsNullOrWhiteSpace(lolExe) && File.Exists(lolExe))
+                        onFound("League of Legends", lolExe, null, "Riot");
                 }
             }
         }
@@ -430,7 +483,7 @@ public static partial class GameScannerService
 
                     long size = 0;
                     try { size = new FileInfo(file).Length; } catch { }
-                    if (size < 180_000) continue;
+                    if (size < (depth == 0 ? 100_000 : 180_000)) continue;
 
                     int score = 0;
                     string baseNorm = Regex.Replace(Path.GetFileNameWithoutExtension(lower), @"[^a-z0-9]", "");
@@ -480,4 +533,10 @@ public static partial class GameScannerService
 
     [GeneratedRegex("\"installdir\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
     private static partial Regex AcfInstallDirRegex();
+
+    [GeneratedRegex("\"StateFlags\"\\s+\"(\\d+)\"", RegexOptions.IgnoreCase)]
+    private static partial Regex AcfStateFlagsRegex();
+
+    [GeneratedRegex("\"SizeOnDisk\"\\s+\"(\\d+)\"", RegexOptions.IgnoreCase)]
+    private static partial Regex AcfSizeOnDiskRegex();
 }

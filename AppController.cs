@@ -27,6 +27,7 @@ public sealed class AppController : IDisposable
     private OsdToastWindow? _osdToast;
 
     private string? _activeAutoGameName;
+    private IntPtr _activeGameHwnd;
     private ColorProfile? _savedDesktopProfileBeforeGame;
     private string? _savedDesktopPresetNameBeforeGame;
 
@@ -50,10 +51,27 @@ public sealed class AppController : IDisposable
         _editingGameRule is not null ||
         (Settings.IsEnabled && (!Settings.OnlyActiveInGames || _activeAutoGameName is not null));
 
+    public bool IsDesktopFilterActiveNow =>
+        !ShouldEffectBeActiveNow &&
+        Settings.IsEnabled &&
+        Settings.Profile.FilterMode != ColorFilterMode.None;
+
+    public bool IsAnyVisualEffectActiveNow => ShouldEffectBeActiveNow || IsDesktopFilterActiveNow;
+
+    private IntPtr EffectiveScopedWindowHwnd =>
+        _editingGameRule is null &&
+        Settings.ScopeGameColorToWindow &&
+        _activeAutoGameName is not null &&
+        _activeGameHwnd != IntPtr.Zero
+            ? _activeGameHwnd
+            : IntPtr.Zero;
+
     public AppController(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
         Settings = SettingsStore.Load();
+        if (PruneInvalidGameRules())
+            SettingsStore.Save(Settings);
         Loc.SetLanguage(Settings.Language);
         Settings.StartWithWindows = StartupService.IsEnabled();
 
@@ -61,7 +79,7 @@ public sealed class AppController : IDisposable
         {
             if (!_dispatcher.HasShutdownStarted)
                 _dispatcher.BeginInvoke(action);
-        });
+        }, _dispatcher);
 
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _saveDebounceTimer.Tick += (_, _) =>
@@ -78,7 +96,7 @@ public sealed class AppController : IDisposable
         };
 
         Engine.DisplaysChanged += () => _window?.OnDisplaysChanged();
-        _gameDetector.ForegroundProcessChanged += proc => _dispatcher.BeginInvoke(() => HandleForegroundProcess(proc));
+        _gameDetector.ForegroundWindowChanged += (hwnd, proc) => _dispatcher.BeginInvoke(() => HandleForegroundWindow(hwnd, proc));
         _adaptiveDark.AdaptiveBoostChanged += (boost, darkness) =>
         {
             if (!_dispatcher.HasShutdownStarted && !IsExiting)
@@ -236,6 +254,33 @@ public sealed class AppController : IDisposable
         _window?.RebuildHotkeysPanel();
     }
 
+    public bool PruneInvalidGameRules()
+    {
+        int before = Settings.GameRules.Count;
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenProcs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var cleaned = new List<GameProfileRule>();
+
+        // Keep configured custom rules first when deduplicating
+        foreach (var rule in Settings.GameRules.OrderByDescending(r => r.CustomProfile is not null))
+        {
+            if (!GameScannerService.IsValidInstalledRule(rule))
+                continue;
+
+            if (seenProcs.Add(rule.NormalizedProcessName) && seenNames.Add(rule.GameName.Trim()))
+            {
+                cleaned.Add(rule);
+            }
+        }
+
+        if (cleaned.Count != before)
+        {
+            Settings.GameRules = cleaned;
+            return true;
+        }
+        return false;
+    }
+
     public int ScanAndMergeInstalledGames()
     {
         var scanned = GameScannerService.ScanInstalledGames();
@@ -244,21 +289,31 @@ public sealed class AppController : IDisposable
 
     private int MergeScannedGames(List<GameProfileRule> scanned)
     {
+        PruneInvalidGameRules();
+
         var existingByKey = Settings.GameRules.ToDictionary(r => r.NormalizedProcessName, StringComparer.OrdinalIgnoreCase);
+        var existingByName = Settings.GameRules.ToDictionary(r => r.GameName.Trim(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var g in scanned)
         {
-            if (existingByKey.TryGetValue(g.NormalizedProcessName, out var existing))
+            if (existingByKey.TryGetValue(g.NormalizedProcessName, out var existing) ||
+                existingByName.TryGetValue(g.GameName.Trim(), out existing))
             {
-                if (string.IsNullOrWhiteSpace(existing.ExecutablePath) && !string.IsNullOrWhiteSpace(g.ExecutablePath))
+                if (!string.IsNullOrWhiteSpace(g.ExecutablePath) && File.Exists(g.ExecutablePath))
+                {
                     existing.ExecutablePath = g.ExecutablePath;
-                if (string.IsNullOrWhiteSpace(existing.IconPath) && !string.IsNullOrWhiteSpace(g.IconPath))
+                    existing.ProcessName = g.ProcessName;
+                }
+                if (!string.IsNullOrWhiteSpace(g.IconPath) && File.Exists(g.IconPath))
                     existing.IconPath = g.IconPath;
+                if (!string.IsNullOrWhiteSpace(g.Source))
+                    existing.Source = g.Source;
             }
             else
             {
                 Settings.GameRules.Add(g);
                 existingByKey[g.NormalizedProcessName] = g;
+                existingByName[g.GameName.Trim()] = g;
             }
         }
 
@@ -375,13 +430,99 @@ public sealed class AppController : IDisposable
     private void SyncAdaptiveDarkEngine()
     {
         bool runAdaptive = ShouldEffectBeActiveNow && Settings.Profile.AdaptiveDarkBoost;
-        _adaptiveDark.Configure(runAdaptive, Settings.Profile.AdaptiveDarkMax);
+        _adaptiveDark.Configure(runAdaptive, Settings.Profile.AdaptiveDarkMax, EffectiveScopedWindowHwnd);
     }
+
+    private void ApplyEngineState(bool comparingOriginal = false)
+    {
+        if (IsDesktopFilterActiveNow)
+        {
+            var filterOnly = new ColorProfile { FilterMode = Settings.Profile.FilterMode };
+            Engine.Apply(
+                filterOnly,
+                enabled: true,
+                targetDisplayDevice: Settings.TargetDisplayDevice,
+                comparingOriginal: comparingOriginal,
+                adaptiveExtraBoost: 0.0,
+                scopedWindowHwnd: IntPtr.Zero);
+            return;
+        }
+
+        Engine.Apply(
+            Settings.Profile,
+            ShouldEffectBeActiveNow,
+            Settings.TargetDisplayDevice,
+            comparingOriginal: comparingOriginal,
+            adaptiveExtraBoost: LiveAdaptiveBoost,
+            scopedWindowHwnd: EffectiveScopedWindowHwnd);
+    }
+
+    public MonitorHardwareBackup EnsureMonitorBackup(DisplayInfo display, DdcCiCapabilities caps)
+    {
+        if (!Settings.MonitorHardwareBackups.TryGetValue(display.DeviceName, out var existing))
+        {
+            existing = BuildMonitorBackup(display, caps);
+            Settings.MonitorHardwareBackups[display.DeviceName] = existing;
+            SettingsStore.Save(Settings);
+        }
+        else if (existing.VcpValues.Count == 0 && caps.Features.Count > 0)
+        {
+            // Upgrade older backup with newly discovered VCP registers (never overwrite Brightness/Contrast)
+            foreach (var f in caps.Features)
+            {
+                string hex = f.Code.ToString("X2");
+                if (!existing.VcpValues.ContainsKey(hex))
+                    existing.VcpValues[hex] = f.Code == DdcCiApi.VCP_BRIGHTNESS ? existing.Brightness
+                        : f.Code == DdcCiApi.VCP_CONTRAST ? existing.Contrast
+                        : f.CurrentValue;
+            }
+            SettingsStore.Save(Settings);
+        }
+        return existing;
+    }
+
+    public MonitorHardwareBackup SaveMonitorBackup(DisplayInfo display, IReadOnlyDictionary<byte, uint> liveVcp)
+    {
+        var map = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (code, val) in liveVcp)
+            map[code.ToString("X2")] = val;
+
+        var backup = new MonitorHardwareBackup
+        {
+            DisplayName = display.FriendlyName,
+            Brightness = liveVcp.TryGetValue(DdcCiApi.VCP_BRIGHTNESS, out uint b) ? b : 50,
+            Contrast = liveVcp.TryGetValue(DdcCiApi.VCP_CONTRAST, out uint c) ? c : 50,
+            VcpValues = map,
+            CapturedUtc = DateTime.UtcNow
+        };
+        Settings.MonitorHardwareBackups[display.DeviceName] = backup;
+        SettingsStore.Save(Settings);
+        return backup;
+    }
+
+    private static MonitorHardwareBackup BuildMonitorBackup(DisplayInfo display, DdcCiCapabilities caps)
+    {
+        var map = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in caps.Features)
+            map[f.Code.ToString("X2")] = f.CurrentValue;
+
+        return new MonitorHardwareBackup
+        {
+            DisplayName = display.FriendlyName,
+            Brightness = caps.BrightnessCurrent,
+            Contrast = caps.ContrastCurrent,
+            VcpValues = map,
+            CapturedUtc = DateTime.UtcNow
+        };
+    }
+
+    public MonitorHardwareBackup? GetMonitorBackup(DisplayInfo display) =>
+        Settings.MonitorHardwareBackups.TryGetValue(display.DeviceName, out var b) ? b : null;
 
     public void ApplyAndScheduleSave()
     {
         SyncAdaptiveDarkEngine();
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
+        ApplyEngineState();
         RefreshTrayState();
         if (_editingGameRule is null)
         {
@@ -394,7 +535,7 @@ public sealed class AppController : IDisposable
     {
         Settings.IsEnabled = enabled;
         SyncAdaptiveDarkEngine();
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
+        ApplyEngineState();
         RefreshTrayState();
         SettingsStore.Save(Settings);
         _window?.SyncFromController();
@@ -407,7 +548,7 @@ public sealed class AppController : IDisposable
     }
 
     public void SetComparingOriginal(bool comparing) =>
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, comparingOriginal: comparing, adaptiveExtraBoost: LiveAdaptiveBoost);
+        ApplyEngineState(comparingOriginal: comparing);
 
     public void ApplyPreset(NamedPreset preset, bool showToast = false)
     {
@@ -416,7 +557,7 @@ public sealed class AppController : IDisposable
             Settings.ActivePresetName = preset.Name;
         Settings.IsEnabled = true;
         SyncAdaptiveDarkEngine();
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
+        ApplyEngineState();
         RefreshTrayState();
         if (_editingGameRule is null)
             SettingsStore.Save(Settings);
@@ -554,15 +695,16 @@ public sealed class AppController : IDisposable
         {
             _gameDetector.Stop();
             _activeAutoGameName = null;
+            _activeGameHwnd = IntPtr.Zero;
         }
 
         SyncAdaptiveDarkEngine();
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
+        ApplyEngineState();
         RefreshTrayState();
         if (saveNow) SettingsStore.Save(Settings);
     }
 
-    private void HandleForegroundProcess(string procName)
+    private void HandleForegroundWindow(IntPtr hwnd, string procName)
     {
         if ((!Settings.GameAutoSwitchEnabled && !Settings.OnlyActiveInGames) || IsExiting || _editingGameRule is not null)
             return;
@@ -583,21 +725,28 @@ public sealed class AppController : IDisposable
                 _savedDesktopPresetNameBeforeGame = Settings.ActivePresetName;
             }
 
-            if (!string.Equals(_activeAutoGameName, matchedRule.GameName, StringComparison.OrdinalIgnoreCase))
+            bool gameChanged = !string.Equals(_activeAutoGameName, matchedRule.GameName, StringComparison.OrdinalIgnoreCase);
+            bool hwndChanged = _activeGameHwnd != hwnd;
+
+            if (gameChanged || hwndChanged)
             {
                 _activeAutoGameName = matchedRule.GameName;
+                _activeGameHwnd = hwnd;
                 Settings.Profile = matchedRule.CustomProfile.Clone();
                 Settings.ActivePresetName = matchedRule.GameName;
-                Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+                SyncAdaptiveDarkEngine();
+                ApplyEngineState();
                 RefreshTrayState();
                 _window?.SyncFromController();
 
-                ShowOsd(matchedRule.GameName, $"Vibrance {matchedRule.CustomProfile.DigitalVibrance:0}% · Dark {matchedRule.CustomProfile.DarkAreaBoost:0}%", true);
+                if (gameChanged)
+                    ShowOsd(matchedRule.GameName, $"Vibrance {matchedRule.CustomProfile.DigitalVibrance:0}% · Dark {matchedRule.CustomProfile.DarkAreaBoost:0}%", true);
             }
         }
         else if (_activeAutoGameName is not null)
         {
             _activeAutoGameName = null;
+            _activeGameHwnd = IntPtr.Zero;
             if (_savedDesktopProfileBeforeGame is not null)
             {
                 Settings.Profile = _savedDesktopProfileBeforeGame.Clone();
@@ -605,7 +754,8 @@ public sealed class AppController : IDisposable
                 _savedDesktopProfileBeforeGame = null;
             }
 
-            Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+            SyncAdaptiveDarkEngine();
+            ApplyEngineState();
             RefreshTrayState();
             _window?.SyncFromController();
 

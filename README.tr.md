@@ -63,18 +63,23 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Sinematik S-Eğrisi Kontrastı, Siyah/Beyaz Seviyesi:** Kırpma olmadan derin kontrast.
 - **Kanal Bazlı R / G / B Gama, Kazanç ve Ofset:** Kırmızı, Yeşil ve Mavi kanalların bağımsız kalibrasyonu.
 
-### 3. Ayrı Oyun Tespiti Sekmesi (`Oyunlar` — Resmi Oyun İkonları & Sadece Oyun Açıkken)
-- **`Oyunları Tespit Et`:** Bilgisayarınızdaki **Steam**, **Epic Games** ve **Riot Games** oyunlarını resmi yüksek çözünürlüklü oyun ikonlarıyla (Steam önbelleği + `.exe` simgesi) tarayıp listeler. Ayrıca **`+ .exe`** veya **`Açık`** tuşuyla istediğiniz uygulamayı ekleyebilirsiniz.
-- **Sadece Oyun Açıkken Aktif Et:** Açık olduğunda masaüstünde orijinal Windows/GPU renkleri korunur; yalnızca ayarladığınız oyun açıldığında renk profili otomatik devreye girer.
+### 3. Ayrı Oyun Tespiti Sekmesi (`Oyunlar` — Yalnızca Yüklü Oyunlar, İkonlar & Pencere İzolasyonu)
+- **Yalnızca PC'de Yüklü Oyunlar & Dosya Konumu:** **`Oyunları Tespit Et`** tuşu sadece diskinizde fiziksel olarak kurulu **Steam**, **Epic Games** ve **Riot Games** oyunlarını (doğrulanmış `.exe` ve resmi oyun ikonlarıyla) listeler; kaldırılmış oyunları ve araçları otomatik temizler. Her oyunun yanında **`Dosya Konumunu Aç`** butonu bulunur.
+- **Sadece Oyun Penceresine Uygula:** Varsayılan olarak açıktır — doygunluk ve renk ayarları tıklama geçiren DWM Pencere Kapsamı ile yalnızca açık oyunun penceresine uygulanır; ikinci monitörünüz ve diğer pencereler etkilenmez.
+- **Sadece Oyun Açıkken Aktif Et:** Masaüstünde orijinal Windows/GPU renklerini korur; yalnızca ayarladığınız oyun açıldığında renk profili otomatik devreye girer.
 - **Zorla Otomatik Ayar Dayatmaz:** Hiçbir oyuna siz istemeden ayar atanmaz. İstediğiniz oyunun yanındaki **`Ayarla`** butonuna basarak o oyuna özel profilinizi oluşturabilirsiniz.
 
-### 4. Kaydettiğiniz Profillere Özel Tuş Atama (`Kısayollar` Sekmesi)
-- Üstteki **`+ Kaydet`** butonuyla oluşturduğunuz kendi özel profillerinize (`Default` dahil) **istediğiniz tuş veya kombinasyonu** (örn. `Alt+1`, `Alt+2`, `F8`) atayıp oyun içinde tek tuşla geçiş yapabilirsiniz.
-- Genel aksiyon kısayolları (`Aktif/Orijinal`, `Sonraki Profil`, `Vibrance ±15%`, `Sıfırla`) da tamamen özelleştirilebilir.
+### 4. Kapsamlı Fiziksel Monitör Kontrolü (MCCS DDC/CI) & Yedekleme (`Ekran` Sekmesi)
+- **Otomatik Monitör Keşfi:** Bağlı monitörünüzün desteklediği tüm donanım VCP ayarlarını (Arka Işık, Kontrast, Donanım RGB Kazanç ve Siyah Seviyesi, Keskinlik, Doygunluk, Hoparlör Sesi, Renk Sıcaklığı Modu, Görüntü Modu, Giriş Kaynağı) otomatik algılar.
+- **Otomatik Kalıcı Yedekleme & Onaylı Kayıt:** Monitörün orijinal donanım ayarları ilk taramada `%LOCALAPPDATA%\OnyxColor\monitor-backups.json` içine yedeklenir. Sürgüleri değiştirdiğinizde değişiklikler önce sıraya alınır; **`Kaydet ve Uygula`** dediğinizde monitöre temiz şekilde yazılır, **`Yedeğe Geri Al`** ile istediğiniz an eski monitör ayarlarınıza dönersiniz.
+- **Renk Filtreleri:** `Normal`, `Düşman Vurgulama (FPS)`, `Monokrom`, `Ters Çevir`, `Sepya`, `Protanopi`, `Deuteranopi`, `Tritanopi` modları anında çalışır.
 
-### 5. Açılışta Otomatik GitHub Güncellemesi (`Ayarlar` Sekmesi)
-- Uygulama her açıldığında GitHub Releases üzerinden yeni sürüm olup olmadığını arka planda (`%0 CPU`) kontrol eder.
-- Yeni bir sürüm yayınlandığında tek tıkla (veya otomatik kurulum açıksa kendiliğinden) yeni `OnyxColor.exe` dosyasını indirir, doğrular, güvenli şekilde değiştirir ve yeniden başlatır.
+### 5. Kaydettiğiniz Profillere Özel Tuş Atama (`Kısayollar` Sekmesi)
+- Üstteki **`+ Kaydet`** butonuyla oluşturduğunuz kendi özel profillerinize (`Default` dahil) **istediğiniz tuş veya kombinasyonu** (örn. `Alt+1`, `Alt+2`, `F8`) atayıp oyun içinde tek tuşla geçiş yapabilirsiniz.
+
+### 6. Düzenli Yerel Depolama & Otomatik GitHub Güncellemesi (`Ayarlar` Sekmesi)
+- Tüm ayarlar `%LOCALAPPDATA%\OnyxColor` klasöründe düzenli ayrı dosyalar (`settings.json`, `games.json`, `profiles.json`, `monitor-backups.json`) olarak saklanır.
+- Uygulama her açıldığında GitHub Releases üzerinden yeni sürüm olup olmadığını arka planda (`%0 CPU`) kontrol eder, doğrular ve güvenli şekilde günceller.
 
 ---
 

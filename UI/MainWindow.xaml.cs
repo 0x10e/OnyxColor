@@ -11,20 +11,26 @@ using OnyxColor.Engine;
 using OnyxColor.Models;
 using OnyxColor.Native;
 using OnyxColor.Services;
+using OnyxColor.UI.Controls;
 
 namespace OnyxColor.UI;
 
 public partial class MainWindow : Window
 {
     private readonly AppController _controller;
-    private readonly DispatcherTimer _ddcDebounceTimer;
-    private readonly object _ddcQueueSync = new();
-    private bool _ddcWorkerActive;
     private bool _suppressUiEvents;
     private bool _isComparing;
     private bool _closingForTray;
-    private uint? _pendingDdcBrightness;
-    private uint? _pendingDdcContrast;
+    private bool _ddcBusy;
+    private uint _liveDdcBrightness = 50;
+    private uint _liveDdcContrast = 50;
+    private uint _stagedDdcBrightness = 50;
+    private uint _stagedDdcContrast = 50;
+    private bool _ddcSupportsBrightness;
+    private bool _ddcSupportsContrast;
+    private readonly Dictionary<byte, uint> _liveDdcVcp = new();
+    private readonly Dictionary<byte, uint> _stagedDdcVcp = new();
+    private readonly Dictionary<byte, DdcVcpFeature> _ddcFeatureMeta = new();
     private List<DisplayInfo> _ddcTargets = [];
 
     private Action<HotkeyBinding>? _capturingHotkeyCallback;
@@ -46,10 +52,6 @@ public partial class MainWindow : Window
     {
         _controller = controller;
         InitializeComponent();
-
-        // Coalesced 110ms debounce so slow monitor I2C buses never get flooded
-        _ddcDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(110) };
-        _ddcDebounceTimer.Tick += OnDdcDebounceTick;
 
         ConfigureSliders();
         ApplyLocalization();
@@ -172,6 +174,8 @@ public partial class MainWindow : Window
             LblGameAutoS.Text = Loc.T("game_auto_s");
             LblOnlyInGames.Text = Loc.T("only_in_games");
             LblOnlyInGamesS.Text = Loc.T("only_in_games_s");
+            LblScopeGameWinT.Text = Loc.T("scope_game_win_t");
+            LblScopeGameWinS.Text = Loc.T("scope_game_win_s");
             BtnScanGames.Content = Loc.T("detect_games_btn");
             BtnBrowseExe.Content = Loc.T("add_exe_btn");
             BtnPickRunning.Content = Loc.T("pick_win_btn");
@@ -188,8 +192,13 @@ public partial class MainWindow : Window
             LblSecDdc.Text = Loc.T("sec_ddc");
             SliderDdcBrightness.Label = Loc.T("sl_ddc_b");
             SliderDdcContrast.Label = Loc.T("sl_ddc_c");
+            BtnDdcSaveApply.Content = Loc.T("ddc_save_apply");
+            BtnDdcCancel.Content = Loc.T("ddc_cancel");
+            BtnDdcBackup.Content = Loc.T("ddc_backup_now");
+            BtnDdcRestore.Content = Loc.T("ddc_restore_backup");
             LblSecFilters.Text = Loc.T("sec_filters");
             BuildFilterModeButtons();
+            UpdateDdcStagedUi();
 
             // Tab 6: Settings & Auto Updates
             LblSecSys.Text = Loc.T("sec_sys");
@@ -210,6 +219,7 @@ public partial class MainWindow : Window
             LblLutGuardT.Text = Loc.T("sys_lut_t");
             LblLutGuardS.Text = Loc.T("sys_lut_s");
             LblSecDiag.Text = Loc.T("sec_diag");
+            BtnOpenSettingsDir.Content = Loc.T("open_settings_dir");
             BtnTrimMem.Content = Loc.T("trim_mem");
 
             LblSecUpdates.Text = Loc.T("sec_updates");
@@ -338,16 +348,16 @@ public partial class MainWindow : Window
         SliderDdcBrightness.ValueChanged += v =>
         {
             if (_suppressUiEvents) return;
-            lock (_ddcQueueSync) { _pendingDdcBrightness = (uint)Math.Round(v); }
-            _ddcDebounceTimer.Stop();
-            _ddcDebounceTimer.Start();
+            _stagedDdcBrightness = (uint)Math.Round(v);
+            _stagedDdcVcp[DdcCiApi.VCP_BRIGHTNESS] = _stagedDdcBrightness;
+            UpdateDdcStagedUi();
         };
         SliderDdcContrast.ValueChanged += v =>
         {
             if (_suppressUiEvents) return;
-            lock (_ddcQueueSync) { _pendingDdcContrast = (uint)Math.Round(v); }
-            _ddcDebounceTimer.Stop();
-            _ddcDebounceTimer.Start();
+            _stagedDdcContrast = (uint)Math.Round(v);
+            _stagedDdcVcp[DdcCiApi.VCP_CONTRAST] = _stagedDdcContrast;
+            UpdateDdcStagedUi();
         };
     }
 
@@ -432,6 +442,7 @@ public partial class MainWindow : Window
             ChkAutoInstallUpdates.IsChecked = settings.AutoInstallUpdates;
             ChkGameAutoSwitch.IsChecked = settings.GameAutoSwitchEnabled;
             ChkOnlyInGames.IsChecked = settings.OnlyActiveInGames;
+            ChkScopeGameWindow.IsChecked = settings.ScopeGameColorToWindow;
             ChkGameOsd.IsChecked = settings.ShowGameOsdToast;
 
             RebuildPresetCombo();
@@ -589,7 +600,7 @@ public partial class MainWindow : Window
             });
             Grid.SetColumn(textStack, 1);
 
-            // Column 2: Tune + Toggle + Remove
+            // Column 2: Tune + Open File Location + Toggle + Remove
             var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
             var tuneBtn = new System.Windows.Controls.Button
@@ -599,7 +610,7 @@ public partial class MainWindow : Window
                 Tag = hasConfig ? "Active" : null,
                 Padding = new Thickness(11, 5, 11, 5),
                 FontSize = 11.2,
-                Margin = new Thickness(0, 0, 8, 0)
+                Margin = new Thickness(0, 0, 6, 0)
             };
             tuneBtn.Click += (_, _) =>
             {
@@ -607,6 +618,21 @@ public partial class MainWindow : Window
                 SelectTab(0);
             };
             actions.Children.Add(tuneBtn);
+
+            if (!string.IsNullOrWhiteSpace(captured.ExecutablePath) && File.Exists(captured.ExecutablePath))
+            {
+                var locBtn = new System.Windows.Controls.Button
+                {
+                    Style = (Style)FindResource("PillButton"),
+                    Content = Loc.T("open_file_loc"),
+                    ToolTip = captured.ExecutablePath,
+                    Padding = new Thickness(9, 5, 9, 5),
+                    FontSize = 10.8,
+                    Margin = new Thickness(0, 0, 6, 0)
+                };
+                locBtn.Click += (_, _) => OpenGameFileLocation(captured.ExecutablePath);
+                actions.Children.Add(locBtn);
+            }
 
             if (hasConfig)
             {
@@ -680,19 +706,23 @@ public partial class MainWindow : Window
     private void UpdateVisualPreviews()
     {
         var p = _controller.Settings.Profile;
-        bool active = _controller.ShouldEffectBeActiveNow && !_isComparing;
-        double liveExtra = active && p.AdaptiveDarkBoost ? _controller.LiveAdaptiveBoost : 0.0;
+        bool active = _controller.IsAnyVisualEffectActiveNow && !_isComparing;
+        bool fullActive = _controller.ShouldEffectBeActiveNow && !_isComparing;
+        double liveExtra = fullActive && p.AdaptiveDarkBoost ? _controller.LiveAdaptiveBoost : 0.0;
 
         var (r, g, b) = GammaRampBuilder.BuildNormalizedCurves(p, liveExtra);
         ToneCurve.UpdateCurves(r, g, b);
         CurveStatsBadge.Text = $"γ {p.Gamma:0.00}";
         SwatchesStatsBadge.Text = $"{p.DigitalVibrance:0}%";
-        SwatchPreview.UpdatePreview(p, active);
+        var previewProfile = _controller.IsDesktopFilterActiveNow
+            ? new ColorProfile { FilterMode = p.FilterMode }
+            : p;
+        SwatchPreview.UpdatePreview(previewProfile, active);
 
         DotMatrix.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.MagnificationReady && active ? "AccentGreen" : "TextMuted");
-        DotLut.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.LastLutApplied && active ? "AccentGreen" : "TextMuted");
+        DotLut.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.LastLutApplied && fullActive ? "AccentGreen" : "TextMuted");
 
-        if (p.AdaptiveDarkBoost && active)
+        if (p.AdaptiveDarkBoost && fullActive)
         {
             DotAdaptive.Fill = (System.Windows.Media.Brush)FindResource("AccentGreen");
             string val = liveExtra >= 1.0 ? $"+{liveExtra:0}%" : "0%";
@@ -724,11 +754,12 @@ public partial class MainWindow : Window
             btn.Click += (_, _) =>
             {
                 _controller.Settings.Profile.FilterMode = capturedMode;
+                if (capturedMode != ColorFilterMode.None)
+                    _controller.Settings.IsEnabled = true;
                 if (_controller.EditingGameRule is null)
                     _controller.Settings.ActivePresetName = Loc.T("custom");
                 _controller.ApplyAndScheduleSave();
-                UpdateFilterModeHighlights(capturedMode);
-                UpdateVisualPreviews();
+                SyncFromController();
             };
             FilterModesPanel.Children.Add(btn);
         }
@@ -803,91 +834,372 @@ public partial class MainWindow : Window
                     _ddcTargets = supported.Select(x => x.Display).ToList();
                     var first = supported[0];
 
-                    _suppressUiEvents = true;
-                    SliderDdcBrightness.Minimum = first.Caps.BrightnessMin;
-                    SliderDdcBrightness.Maximum = first.Caps.BrightnessMax;
-                    SliderDdcBrightness.DefaultValue = first.Caps.BrightnessCurrent;
-                    SliderDdcBrightness.SetValueSilent(first.Caps.BrightnessCurrent);
-                    SliderDdcBrightness.IsEnabled = first.Caps.SupportsBrightness;
+                    // Automatically capture original full VCP hardware backup on first encounter per monitor
+                    foreach (var (disp, caps) in supported)
+                        _controller.EnsureMonitorBackup(disp, caps);
 
-                    SliderDdcContrast.Minimum = first.Caps.ContrastMin;
-                    SliderDdcContrast.Maximum = first.Caps.ContrastMax;
-                    SliderDdcContrast.DefaultValue = first.Caps.ContrastCurrent;
-                    SliderDdcContrast.SetValueSilent(first.Caps.ContrastCurrent);
-                    SliderDdcContrast.IsEnabled = first.Caps.SupportsContrast;
-                    _suppressUiEvents = false;
+                    ApplyDdcCapabilitiesToUi(first.Caps);
 
                     DdcSlidersPanel.IsEnabled = true;
                     DdcSlidersPanel.Opacity = 1.0;
                     string names = string.Join(", ", supported.Select(s => s.Display.FriendlyName));
-                    DdcStatusText.Text = $"{Loc.T("ddc_connected")} ({names})";
-                    DdcMiniLabel.Text = $"{supported.Count} OK";
+                    DdcStatusText.Text = $"{Loc.T("ddc_connected")} ({names} · {first.Caps.Features.Count} VCP)";
+                    DdcMiniLabel.Text = $"{first.Caps.Features.Count} VCP";
                     DotDdc.Fill = (System.Windows.Media.Brush)FindResource("AccentGreen");
+                    UpdateDdcStagedUi();
                 }
                 else
                 {
+                    _ddcTargets = [];
+                    _liveDdcVcp.Clear();
+                    _stagedDdcVcp.Clear();
+                    _ddcFeatureMeta.Clear();
+                    DdcDynamicFeaturesPanel.Children.Clear();
                     DdcSlidersPanel.IsEnabled = false;
                     DdcSlidersPanel.Opacity = 0.45;
                     DdcStatusText.Text = Loc.T("ddc_unsupported");
                     DdcMiniLabel.Text = "—";
+                    DdcBackupInfoText.Text = "";
+                    DdcStagedBar.Visibility = Visibility.Collapsed;
                     DotDdc.Fill = (System.Windows.Media.Brush)FindResource("TextMuted");
                 }
             });
         });
     }
 
-    private void OnDdcDebounceTick(object? sender, EventArgs e)
+    private void ApplyDdcCapabilitiesToUi(DdcCiCapabilities caps)
     {
-        _ddcDebounceTimer.Stop();
-        StartCoalescedDdcWorker();
+        _liveDdcVcp.Clear();
+        _stagedDdcVcp.Clear();
+        _ddcFeatureMeta.Clear();
+        DdcDynamicFeaturesPanel.Children.Clear();
+
+        foreach (var f in caps.Features)
+        {
+            _liveDdcVcp[f.Code] = f.CurrentValue;
+            _stagedDdcVcp[f.Code] = f.CurrentValue;
+            _ddcFeatureMeta[f.Code] = f;
+        }
+
+        _liveDdcBrightness = caps.BrightnessCurrent;
+        _liveDdcContrast = caps.ContrastCurrent;
+        _stagedDdcBrightness = _liveDdcBrightness;
+        _stagedDdcContrast = _liveDdcContrast;
+        _ddcSupportsBrightness = caps.SupportsBrightness;
+        _ddcSupportsContrast = caps.SupportsContrast;
+
+        _suppressUiEvents = true;
+        SliderDdcBrightness.Minimum = caps.BrightnessMin;
+        SliderDdcBrightness.Maximum = caps.BrightnessMax;
+        SliderDdcBrightness.DefaultValue = _liveDdcBrightness;
+        SliderDdcBrightness.SetValueSilent(_liveDdcBrightness);
+        SliderDdcBrightness.IsEnabled = _ddcSupportsBrightness;
+
+        SliderDdcContrast.Minimum = caps.ContrastMin;
+        SliderDdcContrast.Maximum = caps.ContrastMax;
+        SliderDdcContrast.DefaultValue = _liveDdcContrast;
+        SliderDdcContrast.SetValueSilent(_liveDdcContrast);
+        SliderDdcContrast.IsEnabled = _ddcSupportsContrast;
+
+        // Build dynamic controls ONLY for extra hardware VCP settings this monitor actually supports
+        foreach (var feat in caps.Features)
+        {
+            if (feat.Code is DdcCiApi.VCP_BRIGHTNESS or DdcCiApi.VCP_CONTRAST)
+                continue;
+
+            var captured = feat;
+            string label = GetVcpFeatureLabel(feat.Key);
+
+            if (!feat.IsDiscrete)
+            {
+                var row = new ColorSliderRow
+                {
+                    Label = label,
+                    Minimum = 0,
+                    Maximum = feat.MaxValue,
+                    DefaultValue = feat.CurrentValue,
+                    TickStep = 1,
+                    ValueFormatter = feat.MaxValue == 100
+                        ? (v => $"{v:0}%")
+                        : (v => $"{v:0}/{feat.MaxValue}")
+                };
+
+                if (feat.Code is DdcCiApi.VCP_RED_GAIN or DdcCiApi.VCP_RED_BLACK) row.ChannelAccent = (System.Windows.Media.Brush)FindResource("AccentRed");
+                else if (feat.Code is DdcCiApi.VCP_GREEN_GAIN or DdcCiApi.VCP_GREEN_BLACK) row.ChannelAccent = (System.Windows.Media.Brush)FindResource("AccentGreen");
+                else if (feat.Code is DdcCiApi.VCP_BLUE_GAIN or DdcCiApi.VCP_BLUE_BLACK) row.ChannelAccent = (System.Windows.Media.Brush)FindResource("AccentBlue");
+
+                row.SetValueSilent(feat.CurrentValue);
+                row.ValueChanged += v =>
+                {
+                    if (_suppressUiEvents) return;
+                    _stagedDdcVcp[captured.Code] = (uint)Math.Round(v);
+                    UpdateDdcStagedUi();
+                };
+                DdcDynamicFeaturesPanel.Children.Add(row);
+            }
+            else if (feat.AllowedValues.Count > 1)
+            {
+                var grid = new Grid { Margin = new Thickness(0, 4, 0, 8) };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(175) });
+
+                var lbl = new TextBlock
+                {
+                    Text = label,
+                    FontSize = 12,
+                    Foreground = (System.Windows.Media.Brush)FindResource("TextSecondary"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 12, 0)
+                };
+                Grid.SetColumn(lbl, 0);
+
+                var combo = new System.Windows.Controls.ComboBox
+                {
+                    Style = (Style)FindResource("DarkComboBox"),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                int selIdx = 0;
+                for (int i = 0; i < feat.AllowedValues.Count; i++)
+                {
+                    uint val = feat.AllowedValues[i];
+                    combo.Items.Add(new ComboBoxItem
+                    {
+                        Content = DdcCiApi.FormatDiscreteValueName(feat.Code, val),
+                        Tag = val
+                    });
+                    if (val == feat.CurrentValue) selIdx = i;
+                }
+                combo.SelectedIndex = selIdx;
+                combo.SelectionChanged += (_, _) =>
+                {
+                    if (_suppressUiEvents) return;
+                    if (combo.SelectedItem is ComboBoxItem item && item.Tag is uint chosen)
+                    {
+                        _stagedDdcVcp[captured.Code] = chosen;
+                        UpdateDdcStagedUi();
+                    }
+                };
+                Grid.SetColumn(combo, 1);
+
+                grid.Children.Add(lbl);
+                grid.Children.Add(combo);
+                DdcDynamicFeaturesPanel.Children.Add(grid);
+            }
+        }
+        _suppressUiEvents = false;
     }
 
-    /// <summary>
-    /// Single serialized worker ensuring latest slider values reach monitor I2C cleanly with zero race conditions.
-    /// </summary>
-    private void StartCoalescedDdcWorker()
+    private static string GetVcpFeatureLabel(string key) => key switch
     {
-        lock (_ddcQueueSync)
+        "brightness" => Loc.T("sl_ddc_b"),
+        "contrast" => Loc.T("sl_ddc_c"),
+        "sharpness" => Loc.T("vcp_sharpness"),
+        "red_gain" => Loc.T("vcp_red_gain"),
+        "green_gain" => Loc.T("vcp_green_gain"),
+        "blue_gain" => Loc.T("vcp_blue_gain"),
+        "red_black" => Loc.T("vcp_red_black"),
+        "green_black" => Loc.T("vcp_green_black"),
+        "blue_black" => Loc.T("vcp_blue_black"),
+        "saturation" => Loc.T("vcp_saturation"),
+        "volume" => Loc.T("vcp_volume"),
+        "color_preset" => Loc.T("vcp_color_preset"),
+        "display_mode" => Loc.T("vcp_display_mode"),
+        "input_source" => Loc.T("vcp_input_source"),
+        _ => key
+    };
+
+    private Dictionary<byte, uint> GetPendingDdcChanges()
+    {
+        var diff = new Dictionary<byte, uint>();
+        foreach (var (code, stagedVal) in _stagedDdcVcp)
         {
-            if (_ddcWorkerActive) return;
-            _ddcWorkerActive = true;
+            if (!_liveDdcVcp.TryGetValue(code, out uint liveVal) || stagedVal != liveVal)
+                diff[code] = stagedVal;
         }
+        return diff;
+    }
+
+    private void UpdateDdcStagedUi(string? statusOverride = null)
+    {
+        if (DdcStagedBar is null || BtnDdcSaveApply is null) return;
+
+        bool hasTargets = _ddcTargets.Count > 0;
+        var diff = GetPendingDdcChanges();
+        bool isDirty = hasTargets && diff.Count > 0;
+
+        BtnDdcSaveApply.IsEnabled = isDirty && !_ddcBusy;
+        BtnDdcCancel.Visibility = isDirty ? Visibility.Visible : Visibility.Collapsed;
+        BtnDdcCancel.IsEnabled = !_ddcBusy;
+        BtnDdcBackup.IsEnabled = hasTargets && !_ddcBusy;
+
+        MonitorHardwareBackup? backup = hasTargets ? _controller.GetMonitorBackup(_ddcTargets[0]) : null;
+        BtnDdcRestore.IsEnabled = backup is not null && !_ddcBusy;
+
+        if (isDirty)
+        {
+            var parts = new List<string>();
+            foreach (var (code, stagedVal) in diff)
+            {
+                uint liveVal = _liveDdcVcp.TryGetValue(code, out uint lv) ? lv : 0;
+                string name = _ddcFeatureMeta.TryGetValue(code, out var meta) ? GetVcpFeatureLabel(meta.Key) : $"0x{code:X2}";
+                string fromTxt = meta?.IsDiscrete == true ? DdcCiApi.FormatDiscreteValueName(code, liveVal) : $"{liveVal}";
+                string toTxt = meta?.IsDiscrete == true ? DdcCiApi.FormatDiscreteValueName(code, stagedVal) : $"{stagedVal}";
+                parts.Add($"{name}: {fromTxt} → {toTxt}");
+            }
+            DdcStagedText.Text = $"{string.Join("  ·  ", parts)}  ({Loc.T("ddc_staged_hint")})";
+            DdcStagedBar.Visibility = Visibility.Visible;
+        }
+        else if (!string.IsNullOrWhiteSpace(statusOverride))
+        {
+            DdcStagedText.Text = statusOverride;
+            DdcStagedBar.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            DdcStagedBar.Visibility = Visibility.Collapsed;
+        }
+
+        if (backup is not null)
+        {
+            int count = Math.Max(2, backup.VcpValues.Count);
+            DdcBackupInfoText.Text = $"{Loc.T("ddc_backup_info")} ({backup.DisplayName}): {Loc.T("sl_ddc_b")} {backup.Brightness}% · {Loc.T("sl_ddc_c")} {backup.Contrast}% · {count} VCP";
+        }
+        else
+        {
+            DdcBackupInfoText.Text = "";
+        }
+    }
+
+    private void DdcSaveApply_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ddcBusy || _ddcTargets.Count == 0) return;
+
+        var diff = GetPendingDdcChanges();
+        if (diff.Count == 0) return;
+
+        var targets = _ddcTargets.ToList();
+        _ddcBusy = true;
+        UpdateDdcStagedUi();
 
         _ = Task.Run(() =>
         {
-            try
+            foreach (var d in targets)
+                _controller.Engine.ApplyMonitorVcpBatch(d, diff);
+
+            Thread.Sleep(80);
+            return _controller.Engine.QueryMonitorDdcCi(targets[0]);
+        }).ContinueWith(t =>
+        {
+            Dispatcher.Invoke(() =>
             {
-                while (true)
+                _ddcBusy = false;
+                var confirmed = t.Result;
+                if (confirmed.Supported)
+                    ApplyDdcCapabilitiesToUi(confirmed);
+
+                UpdateDdcStagedUi($"✓ {Loc.T("ddc_applied_ok")} ({diff.Count} VCP · {_liveDdcBrightness}% / {_liveDdcContrast}%)");
+            });
+        });
+    }
+
+    private void DdcCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ddcTargets.Count == 0) return;
+        // Rebuild controls cleanly from live cached state
+        var caps = new DdcCiCapabilities(
+            true, string.Empty, 0, _liveDdcBrightness, 100, 0, _liveDdcContrast, 100,
+            _ddcSupportsBrightness, _ddcSupportsContrast,
+            _ddcFeatureMeta.Values.Select(f => f with { CurrentValue = _liveDdcVcp.TryGetValue(f.Code, out uint lv) ? lv : f.CurrentValue }).ToList());
+        ApplyDdcCapabilitiesToUi(caps);
+        UpdateDdcStagedUi();
+    }
+
+    private void DdcSaveBackup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ddcTargets.Count == 0) return;
+        foreach (var d in _ddcTargets)
+            _controller.SaveMonitorBackup(d, _liveDdcVcp);
+        UpdateDdcStagedUi($"✓ {Loc.T("ddc_backup_saved")} ({_liveDdcVcp.Count} VCP)");
+    }
+
+    private void DdcRestoreBackup_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ddcBusy || _ddcTargets.Count == 0) return;
+        var backup = _controller.GetMonitorBackup(_ddcTargets[0]);
+        if (backup is null) return;
+
+        var targets = _ddcTargets.ToList();
+        _ddcBusy = true;
+        UpdateDdcStagedUi();
+
+        _ = Task.Run(() =>
+        {
+            foreach (var d in targets)
+            {
+                var b = _controller.GetMonitorBackup(d) ?? backup;
+                var restoreBatch = new Dictionary<byte, uint>();
+                if (b.VcpValues.Count > 0)
                 {
-                    uint? b;
-                    uint? c;
-                    List<DisplayInfo> targets;
-                    lock (_ddcQueueSync)
+                    foreach (var (hex, val) in b.VcpValues)
                     {
-                        b = _pendingDdcBrightness;
-                        c = _pendingDdcContrast;
-                        _pendingDdcBrightness = null;
-                        _pendingDdcContrast = null;
-                        targets = _ddcTargets.ToList();
-                        if (!b.HasValue && !c.HasValue)
+                        if (byte.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out byte code))
                         {
-                            _ddcWorkerActive = false;
-                            return;
+                            // Never randomly switch monitor Input Source during backup restore unless explicitly different
+                            if (code == DdcCiApi.VCP_INPUT_SOURCE) continue;
+                            restoreBatch[code] = val;
                         }
                     }
-
-                    foreach (var d in targets)
-                    {
-                        if (b.HasValue) _controller.Engine.SetMonitorHardwareBrightness(d, b.Value);
-                        if (c.HasValue) _controller.Engine.SetMonitorHardwareContrast(d, c.Value);
-                    }
                 }
+                else
+                {
+                    if (_ddcSupportsBrightness) restoreBatch[DdcCiApi.VCP_BRIGHTNESS] = b.Brightness;
+                    if (_ddcSupportsContrast) restoreBatch[DdcCiApi.VCP_CONTRAST] = b.Contrast;
+                }
+
+                _controller.Engine.ApplyMonitorVcpBatch(d, restoreBatch);
             }
-            catch
+            Thread.Sleep(80);
+            return _controller.Engine.QueryMonitorDdcCi(targets[0]);
+        }).ContinueWith(t =>
+        {
+            Dispatcher.Invoke(() =>
             {
-                lock (_ddcQueueSync) { _ddcWorkerActive = false; }
-            }
+                _ddcBusy = false;
+                var confirmed = t.Result;
+                if (confirmed.Supported)
+                    ApplyDdcCapabilitiesToUi(confirmed);
+
+                UpdateDdcStagedUi($"↺ {Loc.T("ddc_restored_ok")} ({_liveDdcBrightness}% / {_liveDdcContrast}%)");
+            });
         });
+    }
+
+    private static void OpenGameFileLocation(string exePath)
+    {
+        try
+        {
+            if (File.Exists(exePath))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{exePath}\"") { UseShellExecute = true });
+            }
+            else
+            {
+                string? dir = Path.GetDirectoryName(exePath);
+                if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+            }
+        }
+        catch { }
+    }
+
+    private void OpenSettingsDir_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(SettingsStore.SettingsDirectory);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{SettingsStore.SettingsDirectory}\"") { UseShellExecute = true });
+        }
+        catch { }
     }
 
     private void UpdateDiagnostics()
@@ -898,7 +1210,7 @@ public partial class MainWindow : Window
 
         using var proc = Process.GetCurrentProcess();
         double mb = proc.WorkingSet64 / (1024.0 * 1024.0);
-        DiagMemText.Text = $"Working Set: {mb:0.0} MB · Background Tray: ~5 MB · Idle CPU: 0.0%";
+        DiagMemText.Text = $"Working Set: {mb:0.0} MB · Tray: ~5 MB · Config: {SettingsStore.SettingsDirectory}";
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -926,7 +1238,6 @@ public partial class MainWindow : Window
     public void ForceCloseForTray()
     {
         _closingForTray = true;
-        _ddcDebounceTimer.Stop();
         Close();
     }
 
@@ -1364,6 +1675,7 @@ public partial class MainWindow : Window
         s.AutoInstallUpdates = ChkAutoInstallUpdates.IsChecked == true;
         s.GameAutoSwitchEnabled = ChkGameAutoSwitch.IsChecked == true;
         s.OnlyActiveInGames = ChkOnlyInGames.IsChecked == true;
+        s.ScopeGameColorToWindow = ChkScopeGameWindow.IsChecked == true;
         s.ShowGameOsdToast = ChkGameOsd.IsChecked == true;
 
         _controller.ApplySystemSettings();

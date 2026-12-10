@@ -48,10 +48,13 @@ public sealed class GameDetectorService : IDisposable
 
     private readonly WinEventDelegate _hookProc;
     private IntPtr _hookHandle;
+    private IntPtr _lastHwnd;
     private string _lastProcessName = string.Empty;
 
     public event Action<string>? ForegroundProcessChanged;
+    public event Action<IntPtr, string>? ForegroundWindowChanged;
 
+    public IntPtr CurrentForegroundHwnd => _lastHwnd;
     public string CurrentForegroundProcess => _lastProcessName;
 
     public GameDetectorService()
@@ -82,6 +85,7 @@ public sealed class GameDetectorService : IDisposable
             UnhookWinEvent(_hookHandle);
             _hookHandle = IntPtr.Zero;
         }
+        _lastHwnd = IntPtr.Zero;
         _lastProcessName = string.Empty;
     }
 
@@ -105,10 +109,16 @@ public sealed class GameDetectorService : IDisposable
         string procName = TryGetProcessNameFromHwnd(hwnd);
         if (string.IsNullOrEmpty(procName)) return;
 
-        if (!string.Equals(procName, _lastProcessName, StringComparison.OrdinalIgnoreCase))
+        bool procChanged = !string.Equals(procName, _lastProcessName, StringComparison.OrdinalIgnoreCase);
+        bool hwndChanged = hwnd != _lastHwnd;
+
+        if (procChanged || hwndChanged)
         {
+            _lastHwnd = hwnd;
             _lastProcessName = procName;
-            ForegroundProcessChanged?.Invoke(procName);
+            ForegroundWindowChanged?.Invoke(hwnd, procName);
+            if (procChanged)
+                ForegroundProcessChanged?.Invoke(procName);
         }
     }
 

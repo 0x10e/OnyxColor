@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using OnyxColor.Native;
 
 namespace OnyxColor.Services;
 
@@ -77,6 +78,7 @@ public sealed class AdaptiveDarkBoostService : IDisposable
     private double _lastEmittedBoost = -1;
     private double _lastDarknessScore;
     private double _maxStrength = 65.0;
+    private IntPtr _targetWindowHwnd;
     private bool _running;
     private bool _disposed;
 
@@ -86,12 +88,13 @@ public sealed class AdaptiveDarkBoostService : IDisposable
     public double CurrentSceneDarkness => _lastDarknessScore;
     public bool IsRunning => _running;
 
-    public void Configure(bool enabled, double maxStrengthPercent)
+    public void Configure(bool enabled, double maxStrengthPercent, IntPtr targetWindowHwnd = default)
     {
         lock (_sync)
         {
             if (_disposed) return;
             _maxStrength = Math.Clamp(maxStrengthPercent, 10.0, 100.0);
+            _targetWindowHwnd = targetWindowHwnd;
 
             if (enabled && !_running)
             {
@@ -161,15 +164,24 @@ public sealed class AdaptiveDarkBoostService : IDisposable
             if (!_running || _disposed || _memDc == IntPtr.Zero || _bitsPtr == IntPtr.Zero)
                 return;
 
+            int sx = 0, sy = 0;
             int sw = GetSystemMetrics(SM_CXSCREEN);
             int sh = GetSystemMetrics(SM_CYSCREEN);
+            if (_targetWindowHwnd != IntPtr.Zero &&
+                WindowMagnifierOverlay.TryGetVisibleWindowRect(_targetWindowHwnd, out var wRect))
+            {
+                sx = wRect.Left;
+                sy = wRect.Top;
+                sw = wRect.Width;
+                sh = wRect.Height;
+            }
             if (sw <= 0 || sh <= 0) return;
 
             IntPtr screenDc = GetDC(IntPtr.Zero);
             if (screenDc == IntPtr.Zero) return;
             try
             {
-                if (!StretchBlt(_memDc, 0, 0, SampleW, SampleH, screenDc, 0, 0, sw, sh, SRCCOPY))
+                if (!StretchBlt(_memDc, 0, 0, SampleW, SampleH, screenDc, sx, sy, sw, sh, SRCCOPY))
                     return;
             }
             finally

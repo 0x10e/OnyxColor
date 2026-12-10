@@ -300,7 +300,7 @@
                                         <CheckBox x:Name="ChkGameAutoSwitch" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
                                     </Grid>
 
-                                    <Grid Margin="0,0,0,14">
+                                    <Grid Margin="0,0,0,12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
@@ -310,6 +310,18 @@
                                             <TextBlock x:Name="LblOnlyInGamesS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
                                         </StackPanel>
                                         <CheckBox x:Name="ChkOnlyInGames" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock x:Name="LblScopeGameWinT" FontSize="12.5" FontWeight="Medium"/>
+                                            <TextBlock x:Name="LblScopeGameWinS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkScopeGameWindow" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
                                     </Grid>
 
                                     <WrapPanel>
@@ -386,7 +398,7 @@
                             </Border>
 
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
-                                    BorderThickness="1" CornerRadius="10" Padding="16,14,16,8" Margin="0,0,0,12">
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14,16,14" Margin="0,0,0,12">
                                 <StackPanel>
                                     <Grid Margin="0,0,0,10">
                                         <Grid.ColumnDefinitions>
@@ -401,6 +413,38 @@
                                     <StackPanel x:Name="DdcSlidersPanel" IsEnabled="False" Opacity="0.45">
                                         <controls:ColorSliderRow x:Name="SliderDdcBrightness" Minimum="0" Maximum="100" DefaultValue="50" TickStep="1"/>
                                         <controls:ColorSliderRow x:Name="SliderDdcContrast" Minimum="0" Maximum="100" DefaultValue="50" TickStep="1"/>
+                                        <StackPanel x:Name="DdcDynamicFeaturesPanel" Margin="0,2,0,2"/>
+
+                                        <!-- Staged Changes Bar (writes to monitor only when user clicks Save & Apply) -->
+                                        <Border x:Name="DdcStagedBar" Visibility="Collapsed"
+                                                Background="#101814" BorderBrush="#244032" BorderThickness="1"
+                                                CornerRadius="7" Padding="10,7" Margin="0,6,0,8">
+                                            <TextBlock x:Name="DdcStagedText" FontSize="11" Foreground="#9EE5C0" TextWrapping="Wrap"/>
+                                        </Border>
+
+                                        <Grid Margin="0,4,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
+                                                <Button x:Name="BtnDdcSaveApply" Style="{StaticResource PillButton}" Tag="Active"
+                                                        Padding="12,5" FontSize="11.5" Margin="0,0,6,4" IsEnabled="False"
+                                                        Click="DdcSaveApply_Click"/>
+                                                <Button x:Name="BtnDdcCancel" Style="{StaticResource PillButton}"
+                                                        Padding="10,5" FontSize="11.5" Margin="0,0,6,4" Visibility="Collapsed"
+                                                        Click="DdcCancel_Click"/>
+                                                <Button x:Name="BtnDdcBackup" Style="{StaticResource PillButton}"
+                                                        Padding="10,5" FontSize="11.5" Margin="0,0,6,4"
+                                                        Click="DdcSaveBackup_Click"/>
+                                                <Button x:Name="BtnDdcRestore" Style="{StaticResource PillButton}"
+                                                        Padding="10,5" FontSize="11.5" Margin="0,0,0,4"
+                                                        Click="DdcRestoreBackup_Click"/>
+                                            </WrapPanel>
+                                        </Grid>
+
+                                        <TextBlock x:Name="DdcBackupInfoText" FontSize="10.5" FontFamily="Consolas"
+                                                   Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>
@@ -576,8 +620,12 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock x:Name="LblSecDiag" Grid.Column="0" FontSize="10.5" FontWeight="SemiBold"
                                                    Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                                        <Button x:Name="BtnTrimMem" Grid.Column="1" Style="{StaticResource PillButton}"
-                                                Padding="9,4" FontSize="11" Click="TrimMemory_Click"/>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                            <Button x:Name="BtnOpenSettingsDir" Style="{StaticResource PillButton}"
+                                                    Padding="9,4" FontSize="11" Margin="0,0,6,0" Click="OpenSettingsDir_Click"/>
+                                            <Button x:Name="BtnTrimMem" Style="{StaticResource PillButton}"
+                                                    Padding="9,4" FontSize="11" Click="TrimMemory_Click"/>
+                                        </StackPanel>
                                     </Grid>
                                     <TextBlock x:Name="DiagGpuText" FontSize="12" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
                                     <TextBlock x:Name="DiagApisText" FontSize="11.5" Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap" Margin="0,0,0,4"/>
