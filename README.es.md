@@ -64,8 +64,11 @@ Los paneles de control de tarjetas gráficas limitan las funciones a una sola ma
 - **Activo solo con juego abierto:** Mantiene el escritorio intacto y activa OnyxColor únicamente cuando uno de tus juegos configurados está en primer plano.
 - **Sin perfiles forzados:** Ningún juego se modifica hasta que pulses **`Ajustar`** para crear su perfil propio.
 
-### 4. Atajos Personalizables por Modo de Color (Pestaña `Atajos`)
-- Asigna cualquier tecla o combinación (`Alt+1`, `Alt+2`, `F8`, etc.) a cualquier modo de color (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono` y perfiles propios) para cambiar en vivo dentro del juego.
+### 4. Atajos Personalizables para Tus Perfiles Guardados (Pestaña `Atajos`)
+- Guarda tus propios perfiles con **`+ Guardar`** y asígnales cualquier tecla o combinación (`Alt+1`, `Alt+2`, `F8`, etc.) para cambiar en vivo dentro del juego.
+
+### 5. Actualizaciones Automáticas desde GitHub al Iniciar (Pestaña `Ajustes`)
+- Comprueba automáticamente GitHub Releases al arrancar (`0% CPU` en reposo), descarga y verifica la nueva versión de `OnyxColor.exe`, reemplaza el binario de forma segura y reinicia la aplicación.
 
 ---
 

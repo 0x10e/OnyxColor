@@ -92,8 +92,9 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 ### 5. Customizable Per-Mode Hotkeys & Settings (`Hotkeys` & `Settings` Tabs)
 
-- **Assign Any Key to Any Color Mode** — Open the **`Hotkeys`** tab, click **`Assign`** next to any color mode (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono`, or your custom saved presets), and press any key or combo (e.g. `Alt + 1`, `Alt + 2`, `F8`) to switch modes live in-game.
-- **Customizable Action Shortcuts** — Rebind Toggle Active/Original (`Ctrl + Alt + V`), Cycle Next Mode (`Ctrl + Alt + P`), Digital Vibrance ±15% (`Ctrl + Alt + ↑ / ↓`), and Reset (`Ctrl + Alt + R`) to any keys you prefer.
+- **Assign Any Key to Your Saved Profiles** — Save your own custom profiles with **`+ Save`**, then open the **`Hotkeys`** tab, click **`Assign`** next to any of your profiles (`Default`, `My Competitive`, `My Night`, etc.), and press any key or combo (`Alt + 1`, `Alt + 2`, `F8`) to switch live in-game.
+- **Customizable Action Shortcuts** — Rebind Toggle Active/Original (`Ctrl + Alt + V`), Cycle Your Profiles (`Ctrl + Alt + P`), Digital Vibrance ±15% (`Ctrl + Alt + ↑ / ↓`), and Reset (`Ctrl + Alt + R`) to any keys you prefer.
+- **Automatic GitHub Updates on Startup** — Checks `0x10e/OnyxColor` GitHub Releases once on launch (0% idle CPU), verifies the Windows executable, atomically updates `OnyxColor.exe`, and restarts seamlessly. Both startup check and auto-install can be toggled in Settings.
 - **Language** — Automatic Windows OS language detection + manual switcher across 8 languages.
 - **Startup & Background** — Start with Windows (`HKCU\...\Run` with `--minimized`), keep running in tray on close, restore original GPU colors on exit, in-game OSD pill, and LUT protection.
 

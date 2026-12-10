@@ -67,9 +67,13 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Sadece Oyun Açıkken Aktif Et:** Açık olduğunda masaüstünde orijinal Windows/GPU renkleri korunur; yalnızca ayarladığınız oyun açıldığında renk profili otomatik devreye girer.
 - **Zorla Otomatik Ayar Dayatmaz:** Hiçbir oyuna siz istemeden ayar atanmaz. İstediğiniz oyunun yanındaki **`Ayarla`** butonuna basarak o oyuna özel profilinizi oluşturabilirsiniz.
 
-### 4. Özelleştirilebilir Renk Modu Kısayolları (`Kısayollar` Sekmesi)
-- Her renk moduna (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono` ve tüm özel profilleriniz) **istediğiniz tuş veya kombinasyonu** (örn. `Alt+1`, `Alt+2`, `F8`) atayıp oyun içinde tek tuşla geçiş yapabilirsiniz.
-- Genel aksiyon kısayolları (`Aktif/Orijinal`, `Sonraki Mod`, `Vibrance ±15%`, `Sıfırla`) da tamamen özelleştirilebilir.
+### 4. Kaydettiğiniz Profillere Özel Tuş Atama (`Kısayollar` Sekmesi)
+- Üstteki **`+ Kaydet`** butonuyla oluşturduğunuz kendi özel profillerinize (`Default` dahil) **istediğiniz tuş veya kombinasyonu** (örn. `Alt+1`, `Alt+2`, `F8`) atayıp oyun içinde tek tuşla geçiş yapabilirsiniz.
+- Genel aksiyon kısayolları (`Aktif/Orijinal`, `Sonraki Profil`, `Vibrance ±15%`, `Sıfırla`) da tamamen özelleştirilebilir.
+
+### 5. Açılışta Otomatik GitHub Güncellemesi (`Ayarlar` Sekmesi)
+- Uygulama her açıldığında GitHub Releases üzerinden yeni sürüm olup olmadığını arka planda (`%0 CPU`) kontrol eder.
+- Yeni bir sürüm yayınlandığında tek tıkla (veya otomatik kurulum açıksa kendiliğinden) yeni `OnyxColor.exe` dosyasını indirir, doğrular, güvenli şekilde değiştirir ve yeniden başlatır.
 
 ---
 

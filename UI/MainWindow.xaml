@@ -73,28 +73,50 @@
                 </Grid>
             </Border>
 
-            <!-- Row 1: Per-Game Custom Profile Editing Banner (only when tuning a specific game) -->
-            <Border x:Name="EditingGameBanner" Grid.Row="1" Background="#102218" BorderBrush="#234834"
-                    BorderThickness="0,0,0,1" Padding="18,8" Visibility="Collapsed">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <Image x:Name="EditingGameIcon" Width="18" Height="18" Margin="0,0,9,0" Visibility="Collapsed"/>
-                        <Ellipse x:Name="EditingGameDot" Width="7" Height="7" Fill="{StaticResource AccentGreen}" Margin="0,0,9,0"/>
-                        <TextBlock x:Name="EditingGameBannerText" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{StaticResource AccentGreen}" TextTrimming="CharacterEllipsis"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <Button x:Name="BtnSaveGameCustom" Style="{StaticResource PillButton}" Tag="Active" Padding="11,5" Margin="0,0,6,0"
-                                Click="SaveGameCustom_Click"/>
-                        <Button x:Name="BtnCancelGameCustom" Style="{StaticResource PillButton}" Padding="11,5"
-                                Click="CancelGameCustom_Click"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
+            <!-- Row 1: Banners (Per-Game Custom Edit + GitHub Update Banner) -->
+            <StackPanel Grid.Row="1">
+                <Border x:Name="UpdateBanner" Background="#121A2B" BorderBrush="#263B63"
+                        BorderThickness="0,0,0,1" Padding="18,7" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Ellipse Width="7" Height="7" Fill="{StaticResource AccentBlue}" Margin="0,0,9,0"/>
+                            <TextBlock x:Name="UpdateBannerText" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimary}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="BtnUpdateNow" Style="{StaticResource PillButton}" Tag="Active" Padding="11,4.5" Margin="0,0,6,0"
+                                    Click="UpdateNow_Click"/>
+                            <Button Style="{StaticResource ChromeIconButton}" Content="✕" Width="26" Height="26" Click="DismissUpdateBanner_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="EditingGameBanner" Background="#102218" BorderBrush="#234834"
+                        BorderThickness="0,0,0,1" Padding="18,8" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Image x:Name="EditingGameIcon" Width="18" Height="18" Margin="0,0,9,0" Visibility="Collapsed"/>
+                            <Ellipse x:Name="EditingGameDot" Width="7" Height="7" Fill="{StaticResource AccentGreen}" Margin="0,0,9,0"/>
+                            <TextBlock x:Name="EditingGameBannerText" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{StaticResource AccentGreen}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="BtnSaveGameCustom" Style="{StaticResource PillButton}" Tag="Active" Padding="11,5" Margin="0,0,6,0"
+                                    Click="SaveGameCustom_Click"/>
+                            <Button x:Name="BtnCancelGameCustom" Style="{StaticResource PillButton}" Padding="11,5"
+                                    Click="CancelGameCustom_Click"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
 
             <!-- Row 2: Uncluttered Navigation Tabs (Left) + Clean Preset Controls (Right) -->
             <Border Grid.Row="2" Background="{StaticResource BgSurface}"
@@ -420,6 +442,50 @@
                                         </StackPanel>
                                         <CheckBox x:Name="ChkLutGuard" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
                                     </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Auto Updates Card (GitHub Releases) -->
+                            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblSecUpdates" Grid.Column="0" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                        <Button x:Name="BtnCheckUpdates" Grid.Column="1" Style="{StaticResource PillButton}"
+                                                Padding="10,4" FontSize="11" Click="CheckUpdates_Click"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock x:Name="LblUpdAutoCheckT" FontSize="12.5" FontWeight="Medium"/>
+                                            <TextBlock x:Name="LblUpdAutoCheckS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkAutoCheckUpdates" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock x:Name="LblUpdAutoInstallT" FontSize="12.5" FontWeight="Medium"/>
+                                            <TextBlock x:Name="LblUpdAutoInstallS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkAutoInstallUpdates" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
+                                    </Grid>
+
+                                    <TextBlock x:Name="UpdateStatusText" FontSize="11" FontFamily="Consolas"
+                                               Foreground="{StaticResource TextSecondary}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
 

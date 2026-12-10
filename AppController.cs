@@ -32,12 +32,16 @@ public sealed class AppController : IDisposable
     private GameProfileRule? _editingGameRule;
     private ColorProfile? _desktopSnapshotBeforeEdit;
     private string? _desktopPresetBeforeEdit;
+    private UpdateCheckResult? _availableUpdate;
+    private bool _isUpdating;
 
     public AppSettings Settings { get; }
     public ColorEngine Engine { get; }
     public bool IsExiting { get; private set; }
     public string? ActiveAutoGameName => _activeAutoGameName;
     public GameProfileRule? EditingGameRule => _editingGameRule;
+    public UpdateCheckResult? AvailableUpdate => _availableUpdate;
+    public bool IsUpdating => _isUpdating;
 
     public bool ShouldEffectBeActiveNow =>
         _editingGameRule is not null ||
@@ -125,7 +129,75 @@ public sealed class AppController : IDisposable
         else
             _ = Task.Delay(800).ContinueWith(_ => DwmAndWindowApi.TrimWorkingSet());
 
+        // Check GitHub Releases once shortly after startup (non-blocking, 0% idle CPU)
+        if (Settings.AutoCheckUpdates)
+        {
+            _ = Task.Delay(3200).ContinueWith(_ => _dispatcher.BeginInvoke(async () =>
+            {
+                if (!IsExiting)
+                    await CheckForUpdatesAsync(allowAutoInstall: Settings.AutoInstallUpdates, userInitiated: false);
+            }));
+        }
+
         return true;
+    }
+
+    public async Task<UpdateCheckResult> CheckForUpdatesAsync(bool allowAutoInstall = false, bool userInitiated = true)
+    {
+        var result = await UpdateService.CheckForUpdateAsync();
+        if (result.UpdateAvailable)
+        {
+            _availableUpdate = result;
+            _window?.OnUpdateStateChanged(result, null);
+
+            if (allowAutoInstall && !_isUpdating)
+            {
+                ShowOsd($"OnyxColor {result.LatestTag}", Loc.T("upd_downloading"), true);
+                await DownloadAndApplyUpdateAsync(result);
+            }
+            else if (!userInitiated)
+            {
+                ShowOsd($"OnyxColor {result.LatestTag}", Loc.T("upd_available"), true);
+            }
+        }
+        else if (userInitiated)
+        {
+            _window?.OnUpdateStateChanged(result, null);
+        }
+
+        return result;
+    }
+
+    public async Task<bool> DownloadAndApplyUpdateAsync(UpdateCheckResult? update = null)
+    {
+        var target = update ?? _availableUpdate;
+        if (target is null || !target.UpdateAvailable || _isUpdating) return false;
+
+        _isUpdating = true;
+        _window?.OnUpdateStateChanged(target, 0);
+
+        string? staged = await UpdateService.DownloadUpdateAsync(
+            target.DownloadUrl,
+            pct => _dispatcher.BeginInvoke(() => _window?.OnUpdateStateChanged(target, pct)));
+
+        if (string.IsNullOrEmpty(staged))
+        {
+            _isUpdating = false;
+            _window?.OnUpdateStateChanged(target, -1);
+            return false;
+        }
+
+        bool relaunchMinimized = _window is null || !_window.IsVisible;
+        if (UpdateService.LaunchAtomicSwapAndRestart(staged, relaunchMinimized))
+        {
+            ShowOsd($"OnyxColor {target.LatestTag}", Loc.T("upd_restarting"), true);
+            ExitApplication();
+            return true;
+        }
+
+        _isUpdating = false;
+        _window?.OnUpdateStateChanged(target, -1);
+        return false;
     }
 
     public List<NamedPreset> GetAllPresets()
@@ -331,11 +403,15 @@ public sealed class AppController : IDisposable
 
     public void CycleNextPreset()
     {
-        var all = GetAllPresets();
-        if (all.Count == 0) return;
+        // Cycle through user's own saved profiles (+ Default) when custom profiles exist
+        var pool = Settings.CustomPresets.Count > 0
+            ? new List<NamedPreset> { PresetLibrary.GetBuiltInPresets()[0] }.Concat(Settings.CustomPresets).ToList()
+            : GetAllPresets();
 
-        int idx = all.FindIndex(p => string.Equals(p.Name, Settings.ActivePresetName, StringComparison.OrdinalIgnoreCase));
-        var next = all[(idx + 1) % all.Count];
+        if (pool.Count == 0) return;
+
+        int idx = pool.FindIndex(p => string.Equals(p.Name, Settings.ActivePresetName, StringComparison.OrdinalIgnoreCase));
+        var next = pool[(idx + 1) % pool.Count];
         ApplyPreset(next, showToast: true);
     }
 

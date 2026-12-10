@@ -9,6 +9,8 @@ public sealed class AppSettings
     public bool RestoreColorsOnExit { get; set; } = true;
     public bool LutGuardEnabled { get; set; } = true;
     public bool GlobalHotkeysEnabled { get; set; } = true;
+    public bool AutoCheckUpdates { get; set; } = true;
+    public bool AutoInstallUpdates { get; set; } = true;
     public bool GameAutoSwitchEnabled { get; set; } = true;
     public bool OnlyActiveInGames { get; set; } = false;
     public bool ShowGameOsdToast { get; set; } = true;

@@ -184,6 +184,16 @@ public partial class MainWindow : Window
             LblSecDiag.Text = Loc.T("sec_diag");
             BtnTrimMem.Content = Loc.T("trim_mem");
 
+            // Auto Updates Card & Banner
+            LblSecUpdates.Text = Loc.T("sec_updates");
+            BtnCheckUpdates.Content = Loc.T("upd_check_btn");
+            BtnUpdateNow.Content = Loc.T("upd_install_btn");
+            LblUpdAutoCheckT.Text = Loc.T("upd_auto_check_t");
+            LblUpdAutoCheckS.Text = Loc.T("upd_auto_check_s");
+            LblUpdAutoInstallT.Text = Loc.T("upd_auto_install_t");
+            LblUpdAutoInstallS.Text = Loc.T("upd_auto_install_s");
+            UpdateStatusText.Text = $"OnyxColor {UpdateService.CurrentVersionTag} · {Loc.T("upd_uptodate")}";
+
             PopulateLanguageCombo();
 
             // Right Panel
@@ -388,6 +398,8 @@ public partial class MainWindow : Window
             ChkRestoreOnExit.IsChecked = settings.RestoreColorsOnExit;
             ChkHotkeys.IsChecked = settings.GlobalHotkeysEnabled;
             ChkLutGuard.IsChecked = settings.LutGuardEnabled;
+            ChkAutoCheckUpdates.IsChecked = settings.AutoCheckUpdates;
+            ChkAutoInstallUpdates.IsChecked = settings.AutoInstallUpdates;
             ChkGameAutoSwitch.IsChecked = settings.GameAutoSwitchEnabled;
             ChkOnlyInGames.IsChecked = settings.OnlyActiveInGames;
             ChkGameOsd.IsChecked = settings.ShowGameOsdToast;
@@ -820,8 +832,24 @@ public partial class MainWindow : Window
 
         var s = _controller.Settings;
 
-        // 1. Per Color Mode / Preset Hotkey Assignments
-        foreach (var preset in _controller.GetAllPresets())
+        // 1. User's Own Saved Profiles (+ Default) for custom keybind switching
+        var defaultPreset = PresetLibrary.GetBuiltInPresets()[0];
+        var customProfileList = new List<NamedPreset> { defaultPreset };
+        customProfileList.AddRange(s.CustomPresets);
+
+        if (s.CustomPresets.Count == 0)
+        {
+            HotkeyModesPanel.Children.Add(new TextBlock
+            {
+                Text = Loc.T("hk_no_custom"),
+                FontSize = 11.5,
+                Foreground = (System.Windows.Media.Brush)FindResource("TextMuted"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+        }
+
+        foreach (var preset in customProfileList)
         {
             string presetName = preset.Name;
             s.PresetHotkeys.TryGetValue(presetName, out var existing);
@@ -1180,6 +1208,8 @@ public partial class MainWindow : Window
         s.RestoreColorsOnExit = ChkRestoreOnExit.IsChecked == true;
         s.GlobalHotkeysEnabled = ChkHotkeys.IsChecked == true;
         s.LutGuardEnabled = ChkLutGuard.IsChecked == true;
+        s.AutoCheckUpdates = ChkAutoCheckUpdates.IsChecked == true;
+        s.AutoInstallUpdates = ChkAutoInstallUpdates.IsChecked == true;
         s.GameAutoSwitchEnabled = ChkGameAutoSwitch.IsChecked == true;
         s.OnlyActiveInGames = ChkOnlyInGames.IsChecked == true;
         s.ShowGameOsdToast = ChkGameOsd.IsChecked == true;
@@ -1188,6 +1218,68 @@ public partial class MainWindow : Window
             (s.GameAutoSwitchEnabled || s.OnlyActiveInGames) ? "AccentGreen" : "TextMuted");
         _controller.ApplySystemSettings();
         SyncFromController();
+    }
+
+    public void OnUpdateStateChanged(UpdateCheckResult result, int? downloadPercent)
+    {
+        if (downloadPercent.HasValue)
+        {
+            if (downloadPercent.Value < 0)
+            {
+                UpdateStatusText.Text = $"{Loc.T("upd_failed")} ({result.LatestTag})";
+                BtnUpdateNow.IsEnabled = true;
+                BtnCheckUpdates.IsEnabled = true;
+            }
+            else if (downloadPercent.Value >= 100)
+            {
+                UpdateStatusText.Text = Loc.T("upd_restarting");
+                UpdateBannerText.Text = $"{result.LatestTag} · {Loc.T("upd_restarting")}";
+            }
+            else
+            {
+                string msg = $"{Loc.T("upd_downloading")} {downloadPercent.Value}%";
+                UpdateStatusText.Text = msg;
+                UpdateBannerText.Text = $"{result.LatestTag} · {msg}";
+                BtnUpdateNow.IsEnabled = false;
+            }
+            return;
+        }
+
+        BtnCheckUpdates.IsEnabled = true;
+        if (!string.IsNullOrEmpty(result.Error))
+        {
+            UpdateStatusText.Text = $"OnyxColor {UpdateService.CurrentVersionTag} · {Loc.T("upd_failed")} ({result.Error})";
+        }
+        else if (result.UpdateAvailable)
+        {
+            UpdateStatusText.Text = $"OnyxColor {UpdateService.CurrentVersionTag} → {result.LatestTag} ({Loc.T("upd_available")})";
+            UpdateBannerText.Text = $"{Loc.T("upd_available")}: OnyxColor {result.LatestTag}";
+            UpdateBanner.Visibility = Visibility.Visible;
+            BtnUpdateNow.IsEnabled = true;
+        }
+        else
+        {
+            UpdateStatusText.Text = $"OnyxColor {UpdateService.CurrentVersionTag} · {Loc.T("upd_uptodate")}";
+            UpdateBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        BtnCheckUpdates.IsEnabled = false;
+        UpdateStatusText.Text = Loc.T("upd_checking");
+        await _controller.CheckForUpdatesAsync(allowAutoInstall: false, userInitiated: true);
+    }
+
+    private async void UpdateNow_Click(object sender, RoutedEventArgs e)
+    {
+        BtnUpdateNow.IsEnabled = false;
+        await _controller.DownloadAndApplyUpdateAsync();
+    }
+
+    private void DismissUpdateBanner_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateBanner.Visibility = Visibility.Collapsed;
     }
 
     private void TrimMemory_Click(object sender, RoutedEventArgs e)
