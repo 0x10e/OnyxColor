@@ -3,8 +3,11 @@
   <h1>OnyxColor</h1>
   <p><strong>Universal, zero-overhead display color &amp; gaming vibrance engine for Windows.</strong></p>
   <p>
+    <strong>English</strong> · <a href="README.tr.md">Türkçe</a> · <a href="README.es.md">Español</a>
+  </p>
+  <p>
     Works on <strong>NVIDIA</strong>, <strong>AMD</strong>, and <strong>Intel</strong> GPUs using native Windows graphics APIs.<br />
-    Pure black minimalist interface · 0–300% Digital Vibrance · Auto Game Detection · ~5 MB RAM · 0% Idle CPU
+    Pure black minimalist interface · 0–300% Digital Vibrance · Right-Panel Game Detection · ~5 MB RAM · 0% Idle CPU
   </p>
 
   <p>
@@ -13,7 +16,7 @@
     </a>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-18181f?style=flat-square&labelColor=09090c" alt="Windows 10/11" />
     <img src="https://img.shields.io/badge/GPU-NVIDIA%20%C2%B7%20AMD%20%C2%B7%20Intel-18181f?style=flat-square&labelColor=09090c" alt="GPU Agnostic" />
-    <img src="https://img.shields.io/badge/Languages-EN%20%C2%B7%20TR%20%C2%B7%20ES-18181f?style=flat-square&labelColor=09090c" alt="Languages" />
+    <img src="https://img.shields.io/badge/Languages-8%20Languages-18181f?style=flat-square&labelColor=09090c" alt="8 Languages" />
     <img src="https://img.shields.io/badge/License-MIT-18181f?style=flat-square&labelColor=09090c" alt="MIT License" />
   </p>
 
@@ -25,19 +28,20 @@
 
 ## Why OnyxColor?
 
-Built-in GPU control panels lock color features behind vendor-specific drivers, cap saturation early, or require heavy background suites. **OnyxColor** talks directly to native Windows display and composition APIs so every Windows PC—whether NVIDIA, AMD, or Intel—gets full color calibration, extended 300% Digital Vibrance, per-game profiles, and hardware monitor controls with virtually zero system overhead.
+Built-in GPU control panels lock color features behind vendor-specific drivers, cap saturation early, or require heavy background suites. **OnyxColor** talks directly to native Windows display and composition APIs so every Windows PC—whether NVIDIA, AMD, or Intel—gets full color calibration, extended 0–300% Digital Vibrance, per-game custom profiles, and hardware monitor controls with virtually zero system overhead.
 
 - **GPU-Agnostic Engine** — Runs on any Windows 10/11 graphics adapter via DWM 5×5 GPU color matrices (`Magnification.dll`), per-monitor 16-bit hardware LUTs (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`), and DXGI (`dxgi.dll`).
-- **Clean GPU Override & Restoration** — While OnyxColor is active, it takes full control of display LUT and color matrix transforms so conflicting GPU driver profiles do not stack on top. Turning OnyxColor off or exiting restores your exact pre-launch GPU driver LUT and color matrix.
-- **Ultra-Low Footprint** — Releases visual surfaces and trims its working set when sent to the system tray (**~5 MB working set RAM**, **0.0% idle CPU**, zero background polling).
+- **Clean GPU Override & Restoration** — While OnyxColor is active, it overrides existing GPU driver LUT and color matrix curves so driver profiles never clash. Disabling or exiting OnyxColor restores your exact pre-launch GPU driver settings.
+- **Ultra-Low Footprint** — Releases visual surfaces and trims its working set when minimized to the taskbar tray (**~5 MB working set RAM**, **0.0% idle CPU**, zero polling).
+- **8 Built-in Languages** — Automatically matches your Windows system language (**English, Türkçe, Español, Deutsch, Français, Português, Русский, 日本語**) with instant live switching in Settings.
 
 ---
 
 ## Download & Quick Start
 
 1. Download **`OnyxColor.exe`** from the [**Latest Release**](https://github.com/0x10e/OnyxColor/releases/latest).
-2. Run `OnyxColor.exe` (requires [.NET 8 Windows Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0), already pre-installed on most modern Windows setups).
-3. Close or minimize the window to keep it running silently in the taskbar tray. Left-click the tray icon to open the window; right-click for the custom dark quick menu.
+2. Run `OnyxColor.exe` (requires [.NET 8 Windows Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)).
+3. Close or minimize to keep running silently in the taskbar tray. Left-click opens the window; right-click opens the custom obsidian quick menu.
 
 ---
 
@@ -47,70 +51,50 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 | Setting | Range | What It Does |
 | --- | --- | --- |
-| **Digital Vibrance (Saturation)** | `0% – 300%` | Rec.709 luminance-preserving saturation boost directly inside the Windows DWM GPU compositor. `100%` is neutral, `200%` matches NVIDIA's maximum, and `300%` unlocks extreme competitive gaming saturation without shifting neutral grays. |
-| **Exposure (EV)** | `-1.00 – +1.00 EV` | Photographic exposure multiplier (`2^EV`) applied linearly before saturation and tone adjustments. |
-| **Brightness** | `-50% – +50%` | Additive luminance shift across all RGB channels. |
-| **Contrast** | `50% – 200%` | Midpoint-pivoted (`0.5`) contrast scaling that expands or softens tonal separation cleanly. |
-| **Hardware Gamma (16-bit LUT)** | `0.40 – 2.80` | Writes a 256-entry 16-bit curve directly to your monitor's hardware LUT (`SetDeviceGammaRamp`) for smooth midtone brightening or darkening. |
-| **Color Temperature (Kelvin)** | `2500K – 10000K` | Planckian locus white balance normalized to exact D65 (`6500K`). Lower values warm the screen; higher values cool it. |
-| **Hue Shift** | `-180° – +180°` | Rotates color hues around the neutral gray axis while preserving perceived luminance. |
-| **Tint (Green / Magenta)** | `-50 – +50` | Corrects panel green or magenta casts. |
-| **Blue Light Filter** | `0% – 100%` | Smoothly attenuates short-wavelength blue output for late-night comfort. |
+| **Digital Vibrance (Saturation)** | `0% – 300%` | Rec.709 luminance-preserving saturation boost inside the Windows DWM GPU compositor. `100%` is neutral, `200%` matches NVIDIA's cap, and `300%` unlocks extended gaming vibrancy without shifting neutral grays. |
+| **Exposure (EV)** | `-1.00 – +1.00 EV` | Photographic linear exposure multiplier (`2^EV`). |
+| **Brightness** | `-50% – +50%` | Additive luminance offset across RGB channels. |
+| **Contrast** | `50% – 200%` | Midpoint-pivoted (`0.5`) contrast scaling. |
+| **Hardware Gamma (16-bit LUT)** | `0.40 – 2.80` | 256-entry 16-bit curve written directly to your monitor's hardware LUT (`SetDeviceGammaRamp`). |
+| **Color Temperature (Kelvin)** | `2500K – 10000K` | Planckian white balance normalized to exact D65 (`6500K`). |
+| **Hue Shift** | `-180° – +180°` | Luminance-preserving color wheel rotation. |
+| **Tint (Green / Magenta)** | `-50 – +50` | Green/magenta white-point tint balance. |
+| **Blue Light Filter** | `0% – 100%` | Smooth short-wavelength blue light reduction for late-night comfort. |
 
-> **Tip:** Double-click any slider or its label to instantly reset that parameter to its neutral default. Hold **"Hold to Compare Original"** at the bottom-right to preview your untouched screen at any time.
-
----
+> **Tip:** Double-click any slider to reset it instantly. Hold **"Hold: Original Screen"** in the right panel for live before/after comparison.
 
 ### 2. Per-Channel RGB & Tone Curve (`RGB & Curve` Tab)
 
 | Setting | Range | What It Does |
 | --- | --- | --- |
-| **Shadow Boost (FPS Black Equalizer)** | `-30 – +30` | Smoothly lifts dark shadow regions inside the 16-bit hardware LUT while pinning highlights—reveals enemies in dark corners without washing out bright skies. |
-| **Filmic S-Curve Contrast** | `-30 – +30` | Applies a smoothstep S-curve directly in the hardware LUT for richer depth without clipping black or white endpoints. |
-| **Black Level / White Level** | `-20%..+20%` / `70%..100%` | Fine-tunes shadow floor lift and highlight ceiling roll-off. |
-| **Red / Green / Blue Gamma** | `0.40 – 2.80` | Independent hardware 1D LUT gamma curve per primary channel, visualized live on the right-side tone graph. |
-| **Red / Green / Blue Gain** | `0% – 200%` | Per-channel white-point multiplier in the 5×5 GPU matrix. |
-| **Red / Green / Blue Offset (Lift)** | `-30% – +30%` | Per-channel shadow bias adjustment. |
+| **Shadow Boost (Black Equalizer)** | `-30 – +30` | Smoothly lifts dark shadows inside the 16-bit hardware LUT while pinning highlights for better visibility in dark scenes. |
+| **Filmic S-Curve Contrast** | `-30 – +30` | Applies a smoothstep S-curve in the hardware LUT for richer depth without clipping. |
+| **Black Level / White Level** | `-20%..+20%` / `70%..100%` | Adjusts shadow floor and white ceiling directly in the LUT. |
+| **Red / Green / Blue Gamma** | `0.40 – 2.80` | Per-channel hardware 1D LUT curves rendered live on the right-side tone graph. |
+| **Red / Green / Blue Gain & Offset** | `0%..200%` / `-30%..+30%` | Independent per-channel white-point gain and shadow lift. |
 
----
+### 3. Always-Visible Right-Panel Game Detection
 
-### 3. Installed Game Auto-Discovery & Per-Game Profiles (`Games` Tab)
+- **Real Game Icons & Clean Discovery** — Click **`Scan`** in the right panel to discover installed **Steam**, **Epic Games**, and **Riot Games** titles with their real `.exe` icons, or add any app via **`+ .exe`** or **`Running`**.
+- **No Forced Presets** — Detected games stay untouched until you click **`Tune`** on a game to configure its own custom color profile.
+- **Zero-CPU Auto-Switch** — Powered by Win32 `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (0% idle CPU). Applies your tuned profile when the game gains focus and restores your desktop profile on Alt+Tab.
+- **Custom Taskbar Tray Menu** — Right-clicking the system tray icon shows your **Auto Game Detection** switch, your configured games with their real icons, quick presets, startup toggle, and exit.
 
-- **Automatic Game Scanner (`Scan Installed Games`)** — Scans **Steam** (all library drives via `libraryfolders.vdf` & `appmanifest_*.acf`), **Epic Games** (`Manifests/*.item`), **Riot Games** (VALORANT, League of Legends), and Windows Registry to list your installed games automatically.
-- **Zero-CPU Auto-Switching** — Uses Win32 `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` instead of polling loops. The moment a configured game gains focus, OnyxColor applies its assigned preset or custom profile; Alt-Tabbing back immediately restores your Desktop profile.
-- **Per-Game Custom Settings (`Custom` Button)** — Click **`Custom`** on any game row to tune a dedicated personal color profile (0–300% Vibrance, Gamma, Black Equalizer, RGB, Filters) exclusively for that game.
-- **Minimal In-Game OSD** — Non-activating, click-through (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`) top-right pill notifies you of profile or vibrance changes without ever stealing focus from games.
-- **Running Window & `.exe` Picker** — Add any open application or custom `.exe` in two clicks.
+### 4. Multi-Monitor, DDC/CI & Filters (`Display & Filters` Tab)
 
----
+- **Target Monitor Selection** — Choose all monitors in sync or target an individual monitor for 16-bit LUT and DDC/CI control.
+- **Physical Monitor Control (DDC/CI)** — Adjusts physical monitor backlight brightness and OSD contrast over the display cable (`dxva2.dll`) on supported monitors.
+- **Color Filters** — Normal, **Enemy Highlight (FPS)**, Monochrome, Invert, Sepia, Protanopia, Deuteranopia, and Tritanopia assists.
 
-### 4. Multi-Monitor, Physical DDC/CI & Filters (`Display & Filters` Tab)
+### 5. Settings & Global Hotkeys (`Settings` Tab)
 
-- **Target Monitor Selection** — Apply hardware 16-bit LUT curves and DDC/CI commands to all displays in sync or to a specific monitor (detected with real EDID friendly name, resolution, and refresh rate).
-- **Hardware Backlight & Contrast (DDC/CI)** — Directly adjusts physical monitor backlight brightness and OSD contrast over the display cable (`dxva2.dll`) on DDC/CI-capable monitors.
-- **Color Filters & Accessibility** — Includes **Enemy Highlight (FPS)**, **Monochrome**, **Invert**, **Sepia**, and daltonization assists for **Protanopia**, **Deuteranopia**, and **Tritanopia**.
-
----
-
-### 5. Settings, Startup, Language & Tray (`Settings` Tab)
-
-- **Automatic Language Detection (`TR / EN / ES`)** — Detects your Windows display language automatically on first launch (`Türkçe`, `English`, or `Español`), with an instant live language switcher in Settings.
-- **Start with Windows** — Registers cleanly under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with `--minimized` (no administrator elevation required).
-- **Custom Obsidian Taskbar Menu** — Right-clicking the system tray icon opens a custom dark WPF popup menu for instant preset switching, active toggle, reset, startup toggle, and exit.
-- **Preset Save / Import / Export** — Save unlimited custom presets and share or back them up as `.json` files.
-- **In-Game LUT Guard** — Optionally re-asserts your hardware gamma LUT if fullscreen games reset display ramps.
-
----
-
-## Global In-Game Hotkeys
-
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl + Alt + V` | Toggle OnyxColor Active / Bypass (Original Screen) |
-| `Ctrl + Alt + P` | Cycle through built-in & custom presets live |
-| `Ctrl + Alt + ↑` | Increase Digital Vibrance by `+15%` (up to `300%`) |
-| `Ctrl + Alt + ↓` | Decrease Digital Vibrance by `-15%` (down to `0%`) |
-| `Ctrl + Alt + R` | Reset all color adjustments to Default |
+- **Language** — Automatic Windows OS language detection + manual switcher across 8 languages.
+- **Startup & Background** — Start with Windows (`HKCU\...\Run` with `--minimized`), keep running in tray on close, restore original GPU colors on exit, in-game OSD pill, and LUT protection.
+- **Global In-Game Hotkeys:**
+  - `Ctrl + Alt + V` — Toggle Active / Bypass
+  - `Ctrl + Alt + P` — Cycle Presets
+  - `Ctrl + Alt + ↑ / ↓` — Adjust Digital Vibrance ±15% (0–300%)
+  - `Ctrl + Alt + R` — Reset to Default
 
 ---
 
@@ -118,47 +102,17 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/screenshot-color.png" alt="Color & Digital Vibrance Tab" /><br /><sub><strong>Color &amp; Digital Vibrance</strong> — 0–300% vibrance, live LUT curve &amp; swatches</sub></td>
-    <td width="50%"><img src="docs/images/screenshot-rgb.png" alt="RGB & Tone Curve Tab" /><br /><sub><strong>RGB &amp; Tone Curve</strong> — Black Equalizer, S-Curve &amp; per-channel gamma</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-color.png" alt="Color & Right-Panel Game Detection" /><br /><sub><strong>Color &amp; Game Detection</strong> — 0–300% vibrance, live LUT curve &amp; detected games with real icons</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-rgb.png" alt="RGB & Tone Curve" /><br /><sub><strong>RGB &amp; Tone Curve</strong> — Black Equalizer, S-Curve &amp; per-channel gamma</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/screenshot-games.png" alt="Games Auto-Discovery Tab" /><br /><sub><strong>Games Auto-Discovery</strong> — Steam/Epic/Riot scanner &amp; per-game custom profiles</sub></td>
-    <td width="50%"><img src="docs/images/screenshot-display.png" alt="Display, DDC/CI & Filters Tab" /><br /><sub><strong>Display &amp; Filters</strong> — Per-monitor LUT, DDC/CI backlight &amp; FPS/accessibility filters</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-display.png" alt="Display & Filters" /><br /><sub><strong>Display &amp; Filters</strong> — Per-monitor LUT, DDC/CI backlight &amp; color filters</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Settings & Languages" /><br /><sub><strong>Settings</strong> — 8 languages, Windows startup &amp; hardware diagnostics</sub></td>
   </tr>
   <tr>
-    <td width="65%"><img src="docs/images/screenshot-settings.png" alt="Settings & Language Tab" /><br /><sub><strong>Settings</strong> — Auto-detected TR/EN/ES language, startup &amp; live resource diagnostics</sub></td>
-    <td width="35%" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom System Tray Popup Menu" width="230" /><br /><sub><strong>Custom Taskbar Tray Menu</strong></sub></td>
+    <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom Taskbar Tray Menu" width="260" /><br /><sub><strong>Custom Obsidian Taskbar Tray Menu</strong> — Game detection toggle, real game icons &amp; quick presets</sub></td>
   </tr>
 </table>
-
----
-
-## Architecture
-
-```text
-OnyxColor/
-├── Native/                 # Zero-dependency Win32 & Graphics P/Invoke bindings
-│   ├── MagnificationApi.cs # DWM 5×5 GPU color matrix (Magnification.dll)
-│   ├── GammaRampApi.cs     # Per-monitor 16-bit hardware LUT (gdi32.dll)
-│   ├── DdcCiApi.cs         # Physical monitor backlight/contrast (dxva2.dll)
-│   ├── DxgiApi.cs          # Hardware GPU enumeration via DXGI COM vtable
-│   ├── DisplayDiscoveryApi.cs # EDID friendly names, resolution & Hz (QueryDisplayConfig)
-│   └── DwmAndWindowApi.cs  # Win11 dark chrome, hotkeys & working-set memory trim
-├── Engine/                 # Color math & hardware orchestration
-│   ├── ColorMatrixBuilder.cs
-│   ├── GammaRampBuilder.cs
-│   └── ColorEngine.cs
-├── Services/               # Background lifecycle, game detection & i18n
-│   ├── GameScannerService.cs   # Steam / Epic / Riot / Registry scanner
-│   ├── GameDetectorService.cs  # Event-driven 0% CPU foreground hook
-│   ├── Loc.cs                  # Automatic & live TR / EN / ES localization
-│   ├── StartupService.cs       # HKCU Run startup management
-│   ├── HotkeyService.cs        # Background message-only global hotkeys
-│   ├── SingleInstanceService.cs
-│   ├── SettingsStore.cs        # Atomic JSON config & preset import/export
-│   └── TrayService.cs
-└── UI/                     # Minimalist obsidian WPF interface & custom tray popup
-```
 
 ---
 
@@ -167,19 +121,11 @@ OnyxColor/
 Requires **.NET 8 SDK** on Windows 10/11:
 
 ```powershell
-# Clone repository
 git clone https://github.com/0x10e/OnyxColor.git
 cd OnyxColor
-
-# Build Release
-dotnet build OnyxColor.csproj -c Release
-
-# Publish single-file executable
 dotnet publish OnyxColor.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
 
----
-
 ## License
 
-Released under the [MIT License](LICENSE).
+[MIT License](LICENSE)

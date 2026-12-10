@@ -2,18 +2,17 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using OnyxColor.Models;
-using OnyxColor.Native;
 using OnyxColor.Services;
 
 namespace OnyxColor.UI;
 
 /// <summary>
 /// Custom pure-black minimalist WPF popup menu for the Windows taskbar system tray.
-/// Replaces legacy Win32/WinForms context menus with native obsidian aesthetics.
+/// Displays active status, auto game detection toggle, configured games with real .exe icons, and quick presets.
 /// </summary>
 public sealed class TrayMenuWindow : Window
 {
@@ -25,6 +24,8 @@ public sealed class TrayMenuWindow : Window
 
     public event Action? OpenWindowRequested;
     public event Action? ToggleActiveRequested;
+    public event Action? ToggleGameDetectRequested;
+    public event Action<GameProfileRule>? ToggleGameRuleRequested;
     public event Action<NamedPreset>? PresetSelected;
     public event Action? ResetRequested;
     public event Action? ToggleStartupRequested;
@@ -43,12 +44,12 @@ public sealed class TrayMenuWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         FontFamily = new System.Windows.Media.FontFamily("Segoe UI Variable Text, Segoe UI");
 
-        _rootStack = new StackPanel { Width = 244 };
+        _rootStack = new StackPanel { Width = 264 };
 
         Content = new Border
         {
             Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(10, 10, 14)),
-            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(38, 38, 50)),
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 40, 52)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(11),
             Padding = new Thickness(8),
@@ -66,9 +67,16 @@ public sealed class TrayMenuWindow : Window
         KeyDown += (_, e) => { if (e.Key == Key.Escape) HideSafe(); };
     }
 
-    public void ShowAtCursor(bool isActive, bool startWithWindows, string activePresetLabel, string gpuLabel, IReadOnlyList<NamedPreset> presets)
+    public void ShowAtCursor(
+        bool isActive,
+        bool gameDetectEnabled,
+        bool startWithWindows,
+        string activePresetLabel,
+        string gpuLabel,
+        IReadOnlyList<NamedPreset> presets,
+        IReadOnlyList<GameProfileRule> gameRules)
     {
-        RebuildContent(isActive, startWithWindows, activePresetLabel, gpuLabel, presets);
+        RebuildContent(isActive, gameDetectEnabled, startWithWindows, activePresetLabel, gpuLabel, presets, gameRules);
 
         Show();
         UpdateLayout();
@@ -93,9 +101,20 @@ public sealed class TrayMenuWindow : Window
         Left = targetLeft;
         Top = targetTop;
         Activate();
+
+        // Subtle calm-sharp reveal
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(130)) { EasingFunction = ease });
     }
 
-    private void RebuildContent(bool isActive, bool startWithWindows, string activePresetLabel, string gpuLabel, IReadOnlyList<NamedPreset> presets)
+    private void RebuildContent(
+        bool isActive,
+        bool gameDetectEnabled,
+        bool startWithWindows,
+        string activePresetLabel,
+        string gpuLabel,
+        IReadOnlyList<NamedPreset> presets,
+        IReadOnlyList<GameProfileRule> gameRules)
     {
         _rootStack.Children.Clear();
 
@@ -104,7 +123,7 @@ public sealed class TrayMenuWindow : Window
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var brandStack = new StackPanel();
+        var brandStack = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
         var titleRow = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
         titleRow.Children.Add(new TextBlock
         {
@@ -165,12 +184,43 @@ public sealed class TrayMenuWindow : Window
             ToggleActiveRequested?.Invoke();
         }));
 
+        _rootStack.Children.Add(CreateToggleButton(Loc.T("tray_game_detect"), gameDetectEnabled, onClick: () =>
+        {
+            HideSafe();
+            ToggleGameDetectRequested?.Invoke();
+        }));
+
+        // Configured Games with Real .exe Icons (only games user actually configured)
+        var configuredGames = gameRules.Where(g => g.CustomProfile is not null).Take(5).ToList();
+        if (configuredGames.Count > 0)
+        {
+            _rootStack.Children.Add(CreateDivider());
+            _rootStack.Children.Add(new TextBlock
+            {
+                Text = Loc.T("tray_games"),
+                FontSize = 9.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = BrushOf(105, 105, 120),
+                Margin = new Thickness(8, 2, 8, 5)
+            });
+
+            foreach (var game in configuredGames)
+            {
+                var captured = game;
+                _rootStack.Children.Add(CreateGameRow(captured, () =>
+                {
+                    HideSafe();
+                    ToggleGameRuleRequested?.Invoke(captured);
+                }));
+            }
+        }
+
         _rootStack.Children.Add(CreateDivider());
 
-        // Quick Presets Header + Scrollable compact grid
+        // Quick Presets
         _rootStack.Children.Add(new TextBlock
         {
-            Text = Loc.T("tray_presets").ToUpperInvariant(),
+            Text = Loc.T("tray_presets"),
             FontSize = 9.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = BrushOf(105, 105, 120),
@@ -179,7 +229,7 @@ public sealed class TrayMenuWindow : Window
 
         var presetScroll = new ScrollViewer
         {
-            MaxHeight = 200,
+            MaxHeight = 160,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
@@ -187,7 +237,7 @@ public sealed class TrayMenuWindow : Window
         foreach (var preset in presets)
         {
             var captured = preset;
-            bool selected = activePresetLabel.Contains(captured.Name, StringComparison.OrdinalIgnoreCase);
+            bool selected = string.Equals(activePresetLabel, captured.Name, StringComparison.OrdinalIgnoreCase);
             presetList.Children.Add(CreatePresetRow(captured.Name, $"{captured.Profile.DigitalVibrance:0}%", selected, () =>
             {
                 HideSafe();
@@ -199,7 +249,6 @@ public sealed class TrayMenuWindow : Window
 
         _rootStack.Children.Add(CreateDivider());
 
-        // Reset + Startup + Exit
         _rootStack.Children.Add(CreateMenuButton(Loc.T("tray_reset"), "Ctrl+Alt+R", isBold: false, onClick: () =>
         {
             HideSafe();
@@ -219,6 +268,65 @@ public sealed class TrayMenuWindow : Window
             HideSafe();
             ExitRequested?.Invoke();
         }));
+    }
+
+    private UIElement CreateGameRow(GameProfileRule rule, Action onClick)
+    {
+        var border = new Border
+        {
+            Background = System.Windows.Media.Brushes.Transparent,
+            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 0, 2),
+            Cursor = System.Windows.Input.Cursors.Hand
+        };
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var iconSrc = GameScannerService.GetGameIcon(rule.ExecutablePath);
+        UIElement iconEl = iconSrc is not null
+            ? new System.Windows.Controls.Image { Source = iconSrc, Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }
+            : new Border
+            {
+                Width = 16, Height = 16, CornerRadius = new CornerRadius(4),
+                Background = BrushOf(28, 28, 38), Margin = new Thickness(0, 0, 8, 0),
+                Child = new TextBlock { Text = rule.GameName.Length > 0 ? rule.GameName[..1].ToUpperInvariant() : "G", FontSize = 9, Foreground = BrushOf(180, 180, 196), HorizontalAlignment = System.Windows.HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+        Grid.SetColumn(iconEl, 0);
+
+        var lbl = new TextBlock
+        {
+            Text = rule.GameName,
+            FontSize = 11.5,
+            Foreground = rule.Enabled ? BrushOf(240, 240, 246) : BrushOf(130, 130, 144),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        Grid.SetColumn(lbl, 1);
+
+        var badge = new TextBlock
+        {
+            Text = rule.Enabled && rule.CustomProfile is not null ? $"{rule.CustomProfile.DigitalVibrance:0}%" : Loc.T("bypass"),
+            FontSize = 10,
+            FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+            Foreground = rule.Enabled ? BrushOf(52, 211, 153) : BrushOf(95, 95, 110),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(badge, 2);
+
+        grid.Children.Add(iconEl);
+        grid.Children.Add(lbl);
+        grid.Children.Add(badge);
+
+        border.Child = grid;
+        border.MouseEnter += (_, _) => border.Background = BrushOf(28, 28, 38);
+        border.MouseLeave += (_, _) => border.Background = System.Windows.Media.Brushes.Transparent;
+        border.MouseLeftButtonUp += (_, _) => onClick();
+        return border;
     }
 
     private UIElement CreateMenuButton(string text, string? hint, bool isBold, Action onClick, bool isDanger = false)
@@ -286,7 +394,9 @@ public sealed class TrayMenuWindow : Window
             Text = text,
             FontSize = 12,
             Foreground = BrushOf(232, 232, 240),
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis
         });
 
         var pill = new Border
@@ -321,7 +431,7 @@ public sealed class TrayMenuWindow : Window
         {
             Background = selected ? BrushOf(26, 26, 36) : System.Windows.Media.Brushes.Transparent,
             CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(9, 6, 9, 6),
+            Padding = new Thickness(9, 5.5, 9, 5.5),
             Margin = new Thickness(0, 0, 0, 2),
             Cursor = System.Windows.Input.Cursors.Hand
         };
@@ -344,7 +454,7 @@ public sealed class TrayMenuWindow : Window
         var lbl = new TextBlock
         {
             Text = name,
-            FontSize = 11.8,
+            FontSize = 11.5,
             FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal,
             Foreground = selected ? BrushOf(246, 246, 250) : BrushOf(205, 205, 218),
             VerticalAlignment = VerticalAlignment.Center

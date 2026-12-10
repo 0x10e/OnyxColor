@@ -105,12 +105,13 @@ public sealed class NamedPreset
 public sealed class GameProfileRule
 {
     public string GameName { get; set; } = string.Empty;
-    public string ProcessName { get; set; } = string.Empty; // e.g., "cs2.exe"
-    public string Source { get; set; } = "PC";              // Steam, Epic, Riot, PC
-    public string PresetName { get; set; } = "CS2 / Valorant";
+    public string ProcessName { get; set; } = string.Empty;    // e.g., "cs2.exe"
+    public string ExecutablePath { get; set; } = string.Empty; // Full path for real icon extraction
+    public string Source { get; set; } = "PC";                 // Steam, Epic, Riot, PC
+    public string PresetName { get; set; } = string.Empty;
     public bool UseCustomProfile { get; set; } = false;
     public ColorProfile? CustomProfile { get; set; }
-    public bool Enabled { get; set; } = true;
+    public bool Enabled { get; set; } = false;
 
     public string NormalizedProcessName =>
         ProcessName.Trim().EndsWith(".exe", StringComparison.OrdinalIgnoreCase)

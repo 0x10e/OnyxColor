@@ -1,17 +1,25 @@
+using System.Drawing;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using OnyxColor.Models;
 
 namespace OnyxColor.Services;
 
 /// <summary>
-/// Discovers installed PC games across Steam, Epic Games, Riot Games, and Windows Registry
-/// so users can assign presets or per-game custom color profiles automatically.
+/// Discovers installed PC games across Steam, Epic Games, and Riot Games, resolving full .exe paths
+/// so real game icons can be rendered directly in the UI and taskbar tray menu.
+/// Never invents or pre-enables automatic presets — users configure only what they choose.
 /// </summary>
 public static partial class GameScannerService
 {
+    private static readonly Dictionary<string, ImageSource?> IconCache = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly string[] ExcludedSteamNames =
     [
         "Steamworks Common Redistributables",
@@ -27,38 +35,41 @@ public static partial class GameScannerService
         "Lossless Scaling",
         "Crosshair X",
         "Aseprite",
-        "3DMark"
+        "3DMark",
+        "Godot Engine",
+        "tModLoader"
     ];
 
     private static readonly string[] IgnoredExeFragments =
     [
         "unins", "crash", "report", "redist", "vcredist", "dxsetup", "ue4prereq",
         "ueprereq", "easyanticheat", "battleye", "beclient", "launcher", "updater",
-        "setup", "install", "helper", "cefprocess", "webhelper", "vc_redist", "dotnet"
+        "setup", "install", "helper", "cefprocess", "webhelper", "vc_redist", "dotnet",
+        "activation", "cleanup", "benchmark", "config", "server", "compiler"
     ];
 
-    private static readonly Dictionary<string, (string Exe, string Preset)> KnownGameExeHints =
+    private static readonly Dictionary<string, string> KnownPreferredExes =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["Counter-Strike 2"] = ("cs2.exe", "CS2 / Valorant"),
-            ["VALORANT"] = ("VALORANT-Win64-Shipping.exe", "CS2 / Valorant"),
-            ["Apex Legends"] = ("r5apex.exe", "Apex / CoD"),
-            ["PUBG: BATTLEGROUNDS"] = ("TslGame.exe", "PUBG / Tarkov"),
-            ["Escape from Tarkov"] = ("EscapeFromTarkov.exe", "PUBG / Tarkov"),
-            ["Fortnite"] = ("FortniteClient-Win64-Shipping.exe", "Apex / CoD"),
-            ["Rust"] = ("RustClient.exe", "PUBG / Tarkov"),
-            ["Tom Clancy's Rainbow Six Siege"] = ("RainbowSix.exe", "PUBG / Tarkov"),
-            ["Call of Duty"] = ("cod.exe", "Apex / CoD"),
-            ["Overwatch 2"] = ("Overwatch.exe", "Apex / CoD"),
-            ["League of Legends"] = ("League of Legends.exe", "Apex / CoD"),
-            ["Dota 2"] = ("dota2.exe", "Apex / CoD"),
-            ["Grand Theft Auto V"] = ("GTA5.exe", "Cinema"),
-            ["Cyberpunk 2077"] = ("Cyberpunk2077.exe", "Cinema"),
-            ["Red Dead Redemption 2"] = ("RDR2.exe", "Cinema"),
-            ["The Finals"] = ("Discovery.exe", "Apex / CoD"),
-            ["Marvel Rivals"] = ("Marvel-Win64-Shipping.exe", "Apex / CoD"),
-            ["Rocket League"] = ("RocketLeague.exe", "Apex / CoD"),
-            ["DayZ"] = ("DayZ_x64.exe", "PUBG / Tarkov")
+            ["Counter-Strike 2"] = "cs2.exe",
+            ["VALORANT"] = "VALORANT-Win64-Shipping.exe",
+            ["Apex Legends"] = "r5apex.exe",
+            ["PUBG: BATTLEGROUNDS"] = "TslGame.exe",
+            ["Escape from Tarkov"] = "EscapeFromTarkov.exe",
+            ["Fortnite"] = "FortniteClient-Win64-Shipping.exe",
+            ["Rust"] = "RustClient.exe",
+            ["Tom Clancy's Rainbow Six Siege"] = "RainbowSix.exe",
+            ["Call of Duty"] = "cod.exe",
+            ["Overwatch 2"] = "Overwatch.exe",
+            ["League of Legends"] = "League of Legends.exe",
+            ["Dota 2"] = "dota2.exe",
+            ["Grand Theft Auto V"] = "GTA5.exe",
+            ["Cyberpunk 2077"] = "Cyberpunk2077.exe",
+            ["Red Dead Redemption 2"] = "RDR2.exe",
+            ["The Finals"] = "Discovery.exe",
+            ["Marvel Rivals"] = "Marvel-Win64-Shipping.exe",
+            ["Rocket League"] = "RocketLeague.exe",
+            ["DayZ"] = "DayZ_x64.exe"
         };
 
     public static List<GameProfileRule> ScanInstalledGames()
@@ -66,10 +77,10 @@ public static partial class GameScannerService
         var found = new List<GameProfileRule>();
         var seenExes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        void TryAdd(string name, string exe, string source)
+        void TryAdd(string name, string exeFullPath, string source)
         {
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(exe)) return;
-            string cleanExe = Path.GetFileName(exe).Trim();
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(exeFullPath)) return;
+            string cleanExe = Path.GetFileName(exeFullPath).Trim();
             if (!cleanExe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 cleanExe += ".exe";
 
@@ -80,9 +91,11 @@ public static partial class GameScannerService
                 {
                     GameName = name.Trim(),
                     ProcessName = cleanExe,
+                    ExecutablePath = File.Exists(exeFullPath) ? exeFullPath : string.Empty,
                     Source = source,
-                    PresetName = SuggestPresetForGame(name, cleanExe),
-                    Enabled = true
+                    PresetName = string.Empty,
+                    UseCustomProfile = false,
+                    Enabled = false // Never force automatic game color presets until the user configures/enables
                 });
             }
         }
@@ -90,9 +103,43 @@ public static partial class GameScannerService
         ScanSteam(TryAdd);
         ScanEpic(TryAdd);
         ScanRiot(TryAdd);
-        ScanRegistryGames(TryAdd);
 
         return found.OrderBy(g => g.GameName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public static ImageSource? GetGameIcon(string? exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+            return null;
+
+        lock (IconCache)
+        {
+            if (IconCache.TryGetValue(exePath, out var cached))
+                return cached;
+
+            try
+            {
+                using var icon = Icon.ExtractAssociatedIcon(exePath);
+                if (icon is null)
+                {
+                    IconCache[exePath] = null;
+                    return null;
+                }
+
+                var bmpSource = Imaging.CreateBitmapSourceFromHIcon(
+                    icon.Handle,
+                    Int32Rect.Empty,
+                    BitmapSizeOptions.FromWidthAndHeight(32, 32));
+                bmpSource.Freeze();
+                IconCache[exePath] = bmpSource;
+                return bmpSource;
+            }
+            catch
+            {
+                IconCache[exePath] = null;
+                return null;
+            }
+        }
     }
 
     private static void ScanSteam(Action<string, string, string> onFound)
@@ -138,30 +185,22 @@ public static partial class GameScannerService
                         if (ExcludedSteamNames.Any(ex => name.Contains(ex, StringComparison.OrdinalIgnoreCase)))
                             continue;
 
-                        if (KnownGameExeHints.TryGetValue(name, out var hint))
-                        {
-                            onFound(name, hint.Exe, "Steam");
-                            continue;
-                        }
-
                         string gameFolder = Path.Combine(steamapps, "common", installDir);
-                        string? bestExe = FindPrimaryExecutable(gameFolder, name);
-                        if (!string.IsNullOrWhiteSpace(bestExe))
+                        if (!Directory.Exists(gameFolder))
+                            continue;
+
+                        string? preferred = KnownPreferredExes.TryGetValue(name, out var hintExe) ? hintExe : null;
+                        string? bestExePath = FindPrimaryExecutablePath(gameFolder, name, preferred);
+                        if (!string.IsNullOrWhiteSpace(bestExePath))
                         {
-                            onFound(name, bestExe, "Steam");
+                            onFound(name, bestExePath, "Steam");
                         }
                     }
-                    catch
-                    {
-                        // Skip unreadable manifest
-                    }
+                    catch { }
                 }
             }
         }
-        catch
-        {
-            // Ignore Steam scan failure
-        }
+        catch { }
     }
 
     private static void ScanEpic(Action<string, string, string> onFound)
@@ -184,126 +223,68 @@ public static partial class GameScannerService
                     string installLoc = root.TryGetProperty("InstallLocation", out var lEl) ? lEl.GetString() ?? "" : "";
                     string launchExe = root.TryGetProperty("LaunchExecutable", out var eEl) ? eEl.GetString() ?? "" : "";
 
-                    if (string.IsNullOrWhiteSpace(name)) continue;
+                    if (string.IsNullOrWhiteSpace(name) || !Directory.Exists(installLoc)) continue;
 
-                    if (KnownGameExeHints.TryGetValue(name, out var hint))
+                    string? fullExe = !string.IsNullOrWhiteSpace(launchExe)
+                        ? Path.Combine(installLoc, launchExe)
+                        : null;
+
+                    if (string.IsNullOrWhiteSpace(fullExe) || !File.Exists(fullExe))
                     {
-                        onFound(name, hint.Exe, "Epic");
-                        continue;
+                        string? preferred = KnownPreferredExes.TryGetValue(name, out var hintExe) ? hintExe : null;
+                        fullExe = FindPrimaryExecutablePath(installLoc, name, preferred);
                     }
 
-                    string? exe = !string.IsNullOrWhiteSpace(launchExe)
-                        ? Path.GetFileName(launchExe)
-                        : (!string.IsNullOrWhiteSpace(installLoc) ? FindPrimaryExecutable(installLoc, name) : null);
-
-                    if (!string.IsNullOrWhiteSpace(exe))
-                        onFound(name, exe, "Epic");
+                    if (!string.IsNullOrWhiteSpace(fullExe))
+                        onFound(name, fullExe, "Epic");
                 }
-                catch
-                {
-                    // Skip broken manifest
-                }
+                catch { }
             }
         }
-        catch
-        {
-            // Ignore Epic scan failure
-        }
+        catch { }
     }
 
     private static void ScanRiot(Action<string, string, string> onFound)
     {
         try
         {
-            string riotData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-                "Riot Games", "RiotClientInstalls.json");
+            foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
+            {
+                string riotRoot = Path.Combine(drive.RootDirectory.FullName, "Riot Games");
+                if (!Directory.Exists(riotRoot)) continue;
 
-            if (File.Exists(riotData))
-            {
-                string json = File.ReadAllText(riotData);
-                if (json.Contains("VALORANT", StringComparison.OrdinalIgnoreCase) ||
-                    Directory.Exists(@"C:\Riot Games\VALORANT"))
+                string valDir = Path.Combine(riotRoot, "VALORANT");
+                if (Directory.Exists(valDir))
                 {
-                    onFound("VALORANT", "VALORANT-Win64-Shipping.exe", "Riot");
+                    string? valExe = FindPrimaryExecutablePath(valDir, "VALORANT", "VALORANT-Win64-Shipping.exe")
+                        ?? Path.Combine(valDir, "live", "VALORANT.exe");
+                    onFound("VALORANT", valExe, "Riot");
                 }
-                if (json.Contains("League of Legends", StringComparison.OrdinalIgnoreCase) ||
-                    Directory.Exists(@"C:\Riot Games\League of Legends"))
+
+                string lolDir = Path.Combine(riotRoot, "League of Legends");
+                if (Directory.Exists(lolDir))
                 {
-                    onFound("League of Legends", "League of Legends.exe", "Riot");
-                }
-            }
-            else
-            {
-                foreach (var drive in DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady))
-                {
-                    if (Directory.Exists(Path.Combine(drive.RootDirectory.FullName, "Riot Games", "VALORANT")))
-                        onFound("VALORANT", "VALORANT-Win64-Shipping.exe", "Riot");
-                    if (Directory.Exists(Path.Combine(drive.RootDirectory.FullName, "Riot Games", "League of Legends")))
-                        onFound("League of Legends", "League of Legends.exe", "Riot");
+                    string? lolExe = FindPrimaryExecutablePath(lolDir, "League of Legends", "League of Legends.exe")
+                        ?? Path.Combine(lolDir, "Game", "League of Legends.exe");
+                    onFound("League of Legends", lolExe, "Riot");
                 }
             }
         }
-        catch
-        {
-            // Ignore Riot scan failure
-        }
+        catch { }
     }
 
-    private static void ScanRegistryGames(Action<string, string, string> onFound)
-    {
-        string[] uninstallRoots =
-        [
-            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
-            @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
-        ];
-
-        foreach (var rootKey in new[] { Registry.LocalMachine, Registry.CurrentUser })
-        {
-            foreach (var path in uninstallRoots)
-            {
-                try
-                {
-                    using var key = rootKey.OpenSubKey(path);
-                    if (key is null) continue;
-
-                    foreach (var subName in key.GetSubKeyNames())
-                    {
-                        try
-                        {
-                            using var sub = key.OpenSubKey(subName);
-                            string? displayName = sub?.GetValue("DisplayName") as string;
-                            if (string.IsNullOrWhiteSpace(displayName)) continue;
-
-                            foreach (var kv in KnownGameExeHints)
-                            {
-                                if (displayName.Contains(kv.Key, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    onFound(kv.Key, kv.Value.Exe, "PC");
-                                    break;
-                                }
-                            }
-                        }
-                        catch { }
-                    }
-                }
-                catch { }
-            }
-        }
-    }
-
-    private static string? FindPrimaryExecutable(string rootDir, string gameName)
+    private static string? FindPrimaryExecutablePath(string rootDir, string gameName, string? preferredFileName = null)
     {
         if (!Directory.Exists(rootDir)) return null;
 
         try
         {
-            var candidates = new List<(string Name, long Size, int Score)>();
+            var candidates = new List<(string FullPath, long Size, int Score)>();
             string normalizedGame = Regex.Replace(gameName.ToLowerInvariant(), @"[^a-z0-9]", "");
 
             void InspectDir(string dir, int depth)
             {
-                if (depth > 3) return;
+                if (depth > 4) return;
                 IEnumerable<string> files;
                 try { files = Directory.EnumerateFiles(dir, "*.exe"); }
                 catch { return; }
@@ -311,31 +292,40 @@ public static partial class GameScannerService
                 foreach (var file in files)
                 {
                     string fileName = Path.GetFileName(file);
+                    if (!string.IsNullOrEmpty(preferredFileName) &&
+                        string.Equals(fileName, preferredFileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        candidates.Add((file, long.MaxValue, 1000));
+                        continue;
+                    }
+
                     string lower = fileName.ToLowerInvariant();
                     if (IgnoredExeFragments.Any(f => lower.Contains(f))) continue;
 
                     long size = 0;
                     try { size = new FileInfo(file).Length; } catch { }
-                    if (size < 150_000) continue; // Ignore tiny helper stubs
+                    if (size < 180_000) continue;
 
                     int score = 0;
                     string baseNorm = Regex.Replace(Path.GetFileNameWithoutExtension(lower), @"[^a-z0-9]", "");
-                    if (lower.Contains("win64-shipping")) score += 60;
-                    if (normalizedGame.Length >= 3 && (baseNorm.Contains(normalizedGame) || normalizedGame.Contains(baseNorm))) score += 45;
+                    if (lower.Contains("win64-shipping")) score += 65;
+                    if (normalizedGame.Length >= 3 && (baseNorm.Contains(normalizedGame) || normalizedGame.Contains(baseNorm))) score += 50;
                     if (depth == 0) score += 15;
                     score += (int)Math.Min(35, size / (2 * 1024 * 1024));
 
-                    candidates.Add((fileName, size, score));
+                    candidates.Add((file, size, score));
                 }
 
-                if (depth < 3)
+                if (depth < 4)
                 {
                     try
                     {
                         foreach (var sub in Directory.EnumerateDirectories(dir))
                         {
                             string subName = Path.GetFileName(sub);
-                            if (subName.StartsWith('_') || subName.Equals("Redist", StringComparison.OrdinalIgnoreCase))
+                            if (subName.StartsWith('_') ||
+                                subName.Equals("Redist", StringComparison.OrdinalIgnoreCase) ||
+                                subName.Equals("DirectX", StringComparison.OrdinalIgnoreCase))
                                 continue;
                             InspectDir(sub, depth + 1);
                         }
@@ -345,27 +335,12 @@ public static partial class GameScannerService
             }
 
             InspectDir(rootDir, 0);
-            return candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Size).FirstOrDefault().Name;
+            return candidates.OrderByDescending(c => c.Score).ThenByDescending(c => c.Size).FirstOrDefault().FullPath;
         }
         catch
         {
             return null;
         }
-    }
-
-    private static string SuggestPresetForGame(string name, string exe)
-    {
-        if (KnownGameExeHints.TryGetValue(name, out var hint))
-            return hint.Preset;
-
-        string combined = $"{name} {exe}".ToLowerInvariant();
-        if (combined.Contains("cs2") || combined.Contains("valorant") || combined.Contains("counter-strike"))
-            return "CS2 / Valorant";
-        if (combined.Contains("pubg") || combined.Contains("tarkov") || combined.Contains("rust") || combined.Contains("dayz") || combined.Contains("siege"))
-            return "PUBG / Tarkov";
-        if (combined.Contains("apex") || combined.Contains("fortnite") || combined.Contains("cod") || combined.Contains("overwatch"))
-            return "Apex / CoD";
-        return "Apex / CoD";
     }
 
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]

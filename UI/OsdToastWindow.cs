@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
@@ -112,6 +113,9 @@ public sealed class OsdToastWindow : Window
         UpdateLayout();
         Left = workArea.Right - ActualWidth - 20;
         Top = workArea.Top + 20;
+
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease });
 
         _hideTimer.Stop();
         _hideTimer.Start();

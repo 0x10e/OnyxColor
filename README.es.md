@@ -1,0 +1,94 @@
+<div align="center">
+  <img src="Assets/onyxcolor-logo.png" alt="OnyxColor Logo" width="84" />
+  <h1>OnyxColor</h1>
+  <p><strong>Motor universal y ultraligero de color de pantalla y vibrance para Windows.</strong></p>
+  <p>
+    <a href="README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <strong>Español</strong>
+  </p>
+  <p>
+    Compatible con <strong>NVIDIA</strong>, <strong>AMD</strong> e <strong>Intel</strong> mediante APIs gráficas nativas de Windows.<br />
+    Interfaz negra minimalista · Digital Vibrance 0–300% · Detección de Juegos · ~5 MB RAM · 0% CPU en reposo
+  </p>
+
+  <p>
+    <a href="https://github.com/0x10e/OnyxColor/releases/latest">
+      <img src="https://img.shields.io/github/v/release/0x10e/OnyxColor?style=flat-square&color=18181f&labelColor=09090c" alt="Última Versión" />
+    </a>
+    <img src="https://img.shields.io/badge/Plataforma-Windows%2010%20%2F%2011-18181f?style=flat-square&labelColor=09090c" alt="Windows 10/11" />
+    <img src="https://img.shields.io/badge/GPU-NVIDIA%20%C2%B7%20AMD%20%C2%B7%20Intel-18181f?style=flat-square&labelColor=09090c" alt="Todas las GPU" />
+    <img src="https://img.shields.io/badge/Idiomas-8%20Idiomas-18181f?style=flat-square&labelColor=09090c" alt="8 Idiomas" />
+    <img src="https://img.shields.io/badge/Licencia-MIT-18181f?style=flat-square&labelColor=09090c" alt="Licencia MIT" />
+  </p>
+
+  <br />
+  <img src="docs/images/onyxcolor-launch.gif" alt="Vista previa de OnyxColor" width="860" />
+</div>
+
+---
+
+## ¿Por qué OnyxColor?
+
+Los paneles de control de tarjetas gráficas limitan las funciones a una sola marca o requieren suites pesadas en segundo plano. **OnyxColor** utiliza directamente las APIs gráficas nativas de Windows para ofrecer calibración completa, **Digital Vibrance hasta 300%**, detección de juegos con iconos reales y control físico del monitor en cualquier PC.
+
+- **Compatible con cualquier GPU** — Matriz de color GPU DWM 5×5 (`Magnification.dll`), LUT de hardware de 16 bits por monitor (`gdi32.dll`), DDC/CI (`dxva2.dll`) y DXGI (`dxgi.dll`).
+- **Control total y restauración limpia** — Mientras está activo, anula las curvas LUT existentes del controlador GPU para evitar conflictos. Al desactivarlo o cerrarlo, restaura exactamente tus ajustes originales de GPU.
+- **Consumo mínimo** — Al minimizarse a la bandeja libera recursos gráficos (**~5 MB de RAM**, **0.0% de CPU en reposo**).
+- **8 Idiomas integrados** — Detecta automáticamente el idioma de Windows (**Español, English, Türkçe, Deutsch, Français, Português, Русский, 日本語**).
+
+---
+
+## Descarga e Inicio Rápido
+
+1. Descarga **`OnyxColor.exe`** desde [**Última Versión (Releases)**](https://github.com/0x10e/OnyxColor/releases/latest).
+2. Ejecuta `OnyxColor.exe` (requiere [.NET 8 Windows Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/8.0)).
+3. Al cerrar la ventana sigue funcionando en silencio en la bandeja del sistema. Clic izquierdo abre la interfaz; clic derecho abre el menú oscuro personalizado.
+
+---
+
+## Qué hace cada ajuste
+
+### 1. Color y Digital Vibrance (Pestaña `Color`)
+- **Digital Vibrance (`0% – 300%`):** Aumento de saturación preservando luminancia Rec.709 directamente en la GPU mediante DWM. `100%` es neutro, `200%` equivale al máximo de NVIDIA y `300%` ofrece saturación extendida para gaming sin alterar los tonos grises.
+- **Exposición (`-1.00 – +1.00 EV`), Brillo y Contraste:** Control lineal de exposición, luminosidad y contraste centrado en el punto medio.
+- **Gamma Hardware (`0.40 – 2.80`):** Curva LUT de 16 bits y 256 puntos aplicada al monitor.
+- **Temperatura Kelvin (`2500K – 10000K`), Matiz (Hue), Tinte y Filtro de Luz Azul.**
+
+### 2. RGB y Curva Tonal (Pestaña `RGB y Curva`)
+- **Realce de Sombras (Black Equalizer):** Ilumina zonas oscuras en la LUT de 16 bits sin quemar las altas luces.
+- **Contraste Curva-S Fílmica, Nivel de Negros y Blancos.**
+- **Gamma, Ganancia y Desplazamiento por canal (R / G / B)** con gráfico en vivo.
+
+### 3. Detección de Juegos en el Panel Derecho (Iconos Reales)
+- **`Escanear`:** Detecta tus juegos instalados de **Steam**, **Epic Games** y **Riot Games** con sus iconos reales de `.exe`, o añade cualquiera con **`+ .exe`** o **`Activos`**.
+- **Sin perfiles forzados:** Ningún juego se modifica hasta que pulses **`Ajustar`** para crear su perfil propio.
+- **Cambio automático con `0% CPU`:** Usa `SetWinEventHook` para aplicar el perfil al enfocar el juego y restaurar el escritorio al salir con Alt+Tab.
+
+### 4. Atajos Globales en Juego
+- `Ctrl + Alt + V` — Activar / Desactivar
+- `Ctrl + Alt + P` — Cambiar entre perfiles
+- `Ctrl + Alt + ↑ / ↓` — Subir / bajar Digital Vibrance `±15%`
+- `Ctrl + Alt + R` — Restablecer a valores por defecto
+
+---
+
+## Capturas de Pantalla
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshot-color.png" alt="Color y Detección de Juegos" /></td>
+    <td width="50%"><img src="docs/images/screenshot-rgb.png" alt="RGB y Curva Tonal" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshot-display.png" alt="Pantalla y Filtros" /></td>
+    <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Ajustes e Idiomas" /></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Menú Personalizado de Bandeja" width="260" /></td>
+  </tr>
+</table>
+
+---
+
+## Licencia
+
+[Licencia MIT](LICENSE)

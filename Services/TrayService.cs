@@ -15,13 +15,17 @@ public sealed class TrayService : IDisposable
     private TrayMenuWindow? _menuWindow;
 
     private bool _isActive = true;
+    private bool _gameDetectEnabled = true;
     private bool _startWithWindows;
-    private string _activeLabel = "Varsayılan";
+    private string _activeLabel = "Default";
     private string _gpuLabel = "Universal GPU";
     private List<NamedPreset> _presets = [];
+    private List<GameProfileRule> _gameRules = [];
 
     public event Action? OpenWindowRequested;
     public event Action? ToggleActiveRequested;
+    public event Action? ToggleGameDetectRequested;
+    public event Action<GameProfileRule>? ToggleGameRuleRequested;
     public event Action<NamedPreset>? PresetSelected;
     public event Action? ResetRequested;
     public event Action? ToggleStartupRequested;
@@ -42,23 +46,28 @@ public sealed class TrayService : IDisposable
         _notifyIcon.MouseClick += (_, e) =>
         {
             if (e.Button == MouseButtons.Left)
-            {
                 OpenWindowRequested?.Invoke();
-            }
             else if (e.Button == MouseButtons.Right)
-            {
                 ShowCustomMenu();
-            }
         };
     }
 
-    public void UpdateState(bool isActive, bool startWithWindows, string activePresetName, string gpuLabel, IEnumerable<NamedPreset> allPresets)
+    public void UpdateState(
+        bool isActive,
+        bool gameDetectEnabled,
+        bool startWithWindows,
+        string activePresetName,
+        string gpuLabel,
+        IEnumerable<NamedPreset> allPresets,
+        IEnumerable<GameProfileRule> gameRules)
     {
         _isActive = isActive;
+        _gameDetectEnabled = gameDetectEnabled;
         _startWithWindows = startWithWindows;
         _activeLabel = activePresetName;
         _gpuLabel = gpuLabel;
         _presets = allPresets.ToList();
+        _gameRules = gameRules.ToList();
 
         _notifyIcon.Icon = isActive ? _activeIcon : _bypassIcon;
         string status = isActive ? activePresetName : Loc.T("bypass");
@@ -75,13 +84,15 @@ public sealed class TrayService : IDisposable
                 _menuWindow = new TrayMenuWindow();
                 _menuWindow.OpenWindowRequested += () => OpenWindowRequested?.Invoke();
                 _menuWindow.ToggleActiveRequested += () => ToggleActiveRequested?.Invoke();
+                _menuWindow.ToggleGameDetectRequested += () => ToggleGameDetectRequested?.Invoke();
+                _menuWindow.ToggleGameRuleRequested += r => ToggleGameRuleRequested?.Invoke(r);
                 _menuWindow.PresetSelected += p => PresetSelected?.Invoke(p);
                 _menuWindow.ResetRequested += () => ResetRequested?.Invoke();
                 _menuWindow.ToggleStartupRequested += () => ToggleStartupRequested?.Invoke();
                 _menuWindow.ExitRequested += () => ExitRequested?.Invoke();
             }
 
-            _menuWindow.ShowAtCursor(_isActive, _startWithWindows, _activeLabel, _gpuLabel, _presets);
+            _menuWindow.ShowAtCursor(_isActive, _gameDetectEnabled, _startWithWindows, _activeLabel, _gpuLabel, _presets, _gameRules);
         });
     }
 

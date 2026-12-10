@@ -29,8 +29,7 @@ public static class SettingsStore
                 {
                     loaded.Profile ??= new ColorProfile();
                     loaded.CustomPresets ??= [];
-                    if (loaded.GameRules is null || loaded.GameRules.Count == 0)
-                        loaded.GameRules = PresetLibrary.GetDefaultGameTemplates();
+                    loaded.GameRules ??= [];
                     return loaded;
                 }
             }
@@ -40,10 +39,7 @@ public static class SettingsStore
             // Fall back to clean defaults if config file is damaged
         }
 
-        return new AppSettings
-        {
-            GameRules = PresetLibrary.GetDefaultGameTemplates()
-        };
+        return new AppSettings();
     }
 
     public static void Save(AppSettings settings)

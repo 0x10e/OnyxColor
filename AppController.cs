@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using OnyxColor.Engine;
@@ -28,7 +29,6 @@ public sealed class AppController : IDisposable
     private ColorProfile? _savedDesktopProfileBeforeGame;
     private string? _savedDesktopPresetNameBeforeGame;
 
-    // Per-game custom profile editing state
     private GameProfileRule? _editingGameRule;
     private ColorProfile? _desktopSnapshotBeforeEdit;
     private string? _desktopPresetBeforeEdit;
@@ -59,7 +59,6 @@ public sealed class AppController : IDisposable
             SettingsStore.Save(Settings);
         };
 
-        // Lightweight LUT guard so fullscreen games or GPU driver resets cannot override active OnyxColor LUT
         _lutGuardTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _lutGuardTimer.Tick += (_, _) =>
         {
@@ -67,7 +66,7 @@ public sealed class AppController : IDisposable
                 Engine.ReapplyCurrent();
         };
 
-        Engine.DisplaysChanged += () => _window?.SyncFromController();
+        Engine.DisplaysChanged += () => _window?.OnDisplaysChanged();
         _gameDetector.ForegroundProcessChanged += proc => _dispatcher.BeginInvoke(() => HandleForegroundProcess(proc));
     }
 
@@ -76,18 +75,18 @@ public sealed class AppController : IDisposable
         if (!_singleInstance.Acquire(() => _dispatcher.BeginInvoke(ShowOrActivateWindow)))
             return false;
 
-        // On first launch, scan installed PC games asynchronously so startup stays instant
+        // Discover installed games cleanly on first launch (all unconfigured/off until user configures them)
         if (!Settings.HasPerformedInitialGameScan)
         {
             Settings.HasPerformedInitialGameScan = true;
             _ = Task.Run(GameScannerService.ScanInstalledGames).ContinueWith(t =>
             {
-                if (t.IsCompletedSuccessfully && t.Result.Count > 0)
+                if (t.IsCompletedSuccessfully)
                 {
                     _dispatcher.BeginInvoke(() =>
                     {
                         MergeScannedGames(t.Result);
-                        _window?.SyncFromController();
+                        _window?.RebuildGamesPanel();
                     });
                 }
             });
@@ -96,6 +95,19 @@ public sealed class AppController : IDisposable
         _tray = new TrayService();
         _tray.OpenWindowRequested += () => _dispatcher.BeginInvoke(ToggleWindowVisibility);
         _tray.ToggleActiveRequested += () => _dispatcher.BeginInvoke(() => SetEnabled(!Settings.IsEnabled, showToast: true));
+        _tray.ToggleGameDetectRequested += () => _dispatcher.BeginInvoke(() =>
+        {
+            Settings.GameAutoSwitchEnabled = !Settings.GameAutoSwitchEnabled;
+            ApplySystemSettings();
+            _window?.SyncFromController();
+        });
+        _tray.ToggleGameRuleRequested += rule => _dispatcher.BeginInvoke(() =>
+        {
+            rule.Enabled = !rule.Enabled;
+            SettingsStore.Save(Settings);
+            RefreshTrayState();
+            _window?.RebuildGamesPanel();
+        });
         _tray.PresetSelected += preset => _dispatcher.BeginInvoke(() => ApplyPreset(preset, showToast: true));
         _tray.ResetRequested += () => _dispatcher.BeginInvoke(() => ResetToDefault(showToast: true));
         _tray.ToggleStartupRequested += () => _dispatcher.BeginInvoke(() =>
@@ -116,13 +128,9 @@ public sealed class AppController : IDisposable
         RefreshTrayState();
 
         if (!startMinimizedArg)
-        {
             ShowOrActivateWindow();
-        }
         else
-        {
             _ = Task.Delay(800).ContinueWith(_ => DwmAndWindowApi.TrimWorkingSet());
-        }
 
         return true;
     }
@@ -134,10 +142,8 @@ public sealed class AppController : IDisposable
         return list;
     }
 
-    public NamedPreset? FindPresetByName(string name)
-    {
-        return GetAllPresets().FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
-    }
+    public NamedPreset? FindPresetByName(string name) =>
+        GetAllPresets().FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
 
     public void SetLanguage(string languageSetting)
     {
@@ -147,6 +153,7 @@ public sealed class AppController : IDisposable
         RefreshTrayState();
         _window?.ApplyLocalization();
         _window?.SyncFromController();
+        _window?.RebuildGamesPanel();
     }
 
     public int ScanAndMergeInstalledGames()
@@ -157,23 +164,70 @@ public sealed class AppController : IDisposable
 
     private int MergeScannedGames(List<GameProfileRule> scanned)
     {
-        int added = 0;
-        var existingKeys = new HashSet<string>(
-            Settings.GameRules.Select(r => r.NormalizedProcessName),
-            StringComparer.OrdinalIgnoreCase);
+        var existingByKey = Settings.GameRules.ToDictionary(r => r.NormalizedProcessName, StringComparer.OrdinalIgnoreCase);
 
         foreach (var g in scanned)
         {
-            if (existingKeys.Add(g.NormalizedProcessName))
+            if (existingByKey.TryGetValue(g.NormalizedProcessName, out var existing))
             {
-                Settings.GameRules.Insert(0, g);
-                added++;
+                // Backfill missing real exe path for icon extraction
+                if (string.IsNullOrWhiteSpace(existing.ExecutablePath) && !string.IsNullOrWhiteSpace(g.ExecutablePath))
+                    existing.ExecutablePath = g.ExecutablePath;
+            }
+            else
+            {
+                Settings.GameRules.Add(g);
+                existingByKey[g.NormalizedProcessName] = g;
             }
         }
+
+        // Keep user-configured games pinned at the top, followed by alphabetical detected games
+        Settings.GameRules = Settings.GameRules
+            .OrderByDescending(g => g.CustomProfile is not null)
+            .ThenBy(g => g.GameName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         SettingsStore.Save(Settings);
         RefreshTrayState();
         return scanned.Count;
+    }
+
+    public GameProfileRule AddGameFromExePath(string fullExePath, string? displayName = null)
+    {
+        string fileName = Path.GetFileName(fullExePath);
+        string name = string.IsNullOrWhiteSpace(displayName)
+            ? Path.GetFileNameWithoutExtension(fileName)
+            : displayName.Trim();
+
+        string key = Path.GetFileNameWithoutExtension(fileName).ToLowerInvariant();
+        var existing = Settings.GameRules.FirstOrDefault(r => r.NormalizedProcessName == key);
+        if (existing is not null)
+        {
+            if (File.Exists(fullExePath)) existing.ExecutablePath = fullExePath;
+            return existing;
+        }
+
+        var rule = new GameProfileRule
+        {
+            GameName = name,
+            ProcessName = fileName,
+            ExecutablePath = File.Exists(fullExePath) ? fullExePath : string.Empty,
+            Source = "PC",
+            Enabled = false
+        };
+        Settings.GameRules.Insert(0, rule);
+        SettingsStore.Save(Settings);
+        RefreshTrayState();
+        return rule;
+    }
+
+    public void RemoveGameRule(GameProfileRule rule)
+    {
+        if (ReferenceEquals(_editingGameRule, rule))
+            CancelEditGameCustomProfile();
+        Settings.GameRules.Remove(rule);
+        SettingsStore.Save(Settings);
+        RefreshTrayState();
     }
 
     public void BeginEditGameCustomProfile(GameProfileRule rule)
@@ -185,13 +239,7 @@ public sealed class AppController : IDisposable
         }
 
         _editingGameRule = rule;
-
-        // Start from existing custom profile, or clone its currently assigned preset
-        var startingProfile = rule.CustomProfile?.Clone()
-            ?? FindPresetByName(rule.PresetName)?.Profile.Clone()
-            ?? new ColorProfile { DigitalVibrance = 200, Gamma = 1.10, ShadowBoost = 16 };
-
-        Settings.Profile = startingProfile;
+        Settings.Profile = rule.CustomProfile?.Clone() ?? new ColorProfile();
         Settings.IsEnabled = true;
         Engine.Apply(Settings.Profile, true, Settings.TargetDisplayDevice);
         _window?.SyncFromController();
@@ -214,10 +262,16 @@ public sealed class AppController : IDisposable
             _desktopPresetBeforeEdit = null;
         }
 
+        Settings.GameRules = Settings.GameRules
+            .OrderByDescending(g => g.CustomProfile is not null)
+            .ThenBy(g => g.GameName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
         Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
         SettingsStore.Save(Settings);
         RefreshTrayState();
         _window?.SyncFromController();
+        _window?.RebuildGamesPanel();
     }
 
     public void CancelEditGameCustomProfile()
@@ -259,15 +313,13 @@ public sealed class AppController : IDisposable
 
         if (showToast)
             ShowOsd(
-                enabled ? $"OnyxColor • {Loc.T("active")}" : $"OnyxColor • {Loc.T("bypass")}",
+                enabled ? $"OnyxColor · {Loc.T("active")}" : $"OnyxColor · {Loc.T("bypass")}",
                 enabled ? Settings.ActivePresetName : Loc.T("showing_original"),
                 enabled);
     }
 
-    public void SetComparingOriginal(bool comparing)
-    {
+    public void SetComparingOriginal(bool comparing) =>
         Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice, comparingOriginal: comparing);
-    }
 
     public void ApplyPreset(NamedPreset preset, bool showToast = false)
     {
@@ -282,7 +334,7 @@ public sealed class AppController : IDisposable
         _window?.SyncFromController();
 
         if (showToast)
-            ShowOsd(preset.Name, $"Vibrance {preset.Profile.DigitalVibrance:0}% • γ {preset.Profile.Gamma:0.00}", true);
+            ShowOsd(preset.Name, $"Vibrance {preset.Profile.DigitalVibrance:0}% · γ {preset.Profile.Gamma:0.00}", true);
     }
 
     public void CycleNextPreset()
@@ -326,7 +378,7 @@ public sealed class AppController : IDisposable
         _window?.SyncFromController();
 
         if (showToast)
-            ShowOsd(Loc.T("tray_reset"), "100% • γ 1.00", true);
+            ShowOsd(Loc.T("tray_reset"), "100% · γ 1.00", true);
     }
 
     public void SaveCustomPreset(string name, string subtitle = "Custom")
@@ -388,45 +440,6 @@ public sealed class AppController : IDisposable
         return true;
     }
 
-    public void AddOrUpdateGameRule(string gameName, string processName, string presetName)
-    {
-        string normalized = processName.Trim().EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
-            ? processName.Trim()
-            : processName.Trim() + ".exe";
-
-        var existing = Settings.GameRules.FirstOrDefault(
-            r => string.Equals(r.NormalizedProcessName, normalized[..^4], StringComparison.OrdinalIgnoreCase));
-
-        if (existing is not null)
-        {
-            existing.GameName = string.IsNullOrWhiteSpace(gameName) ? existing.GameName : gameName.Trim();
-            existing.PresetName = presetName;
-            existing.UseCustomProfile = false;
-            existing.Enabled = true;
-        }
-        else
-        {
-            Settings.GameRules.Insert(0, new GameProfileRule
-            {
-                GameName = string.IsNullOrWhiteSpace(gameName) ? normalized[..^4] : gameName.Trim(),
-                ProcessName = normalized,
-                Source = "PC",
-                PresetName = presetName,
-                Enabled = true
-            });
-        }
-
-        SettingsStore.Save(Settings);
-    }
-
-    public void RemoveGameRule(GameProfileRule rule)
-    {
-        if (ReferenceEquals(_editingGameRule, rule))
-            CancelEditGameCustomProfile();
-        Settings.GameRules.Remove(rule);
-        SettingsStore.Save(Settings);
-    }
-
     public void ApplySystemSettings(bool saveNow = true)
     {
         StartupService.SetEnabled(Settings.StartWithWindows, Settings.StartMinimized);
@@ -451,25 +464,15 @@ public sealed class AppController : IDisposable
     private void HandleForegroundProcess(string procName)
     {
         if (!Settings.GameAutoSwitchEnabled || IsExiting || _editingGameRule is not null) return;
-
-        if (string.Equals(procName, "onyxcolor", StringComparison.OrdinalIgnoreCase))
-            return;
+        if (string.Equals(procName, "onyxcolor", StringComparison.OrdinalIgnoreCase)) return;
 
         var matchedRule = Settings.GameRules.FirstOrDefault(r =>
-            r.Enabled && string.Equals(r.NormalizedProcessName, procName, StringComparison.OrdinalIgnoreCase));
+            r.Enabled &&
+            r.CustomProfile is not null &&
+            string.Equals(r.NormalizedProcessName, procName, StringComparison.OrdinalIgnoreCase));
 
-        if (matchedRule is not null)
+        if (matchedRule is not null && matchedRule.CustomProfile is not null)
         {
-            ColorProfile? targetProfile = matchedRule.UseCustomProfile && matchedRule.CustomProfile is not null
-                ? matchedRule.CustomProfile
-                : FindPresetByName(matchedRule.PresetName)?.Profile;
-
-            if (targetProfile is null) return;
-
-            string profileDisplayName = matchedRule.UseCustomProfile && matchedRule.CustomProfile is not null
-                ? Loc.T("custom_profile_tag")
-                : matchedRule.PresetName;
-
             if (_activeAutoGameName is null)
             {
                 _savedDesktopProfileBeforeGame = Settings.Profile.Clone();
@@ -479,37 +482,31 @@ public sealed class AppController : IDisposable
             if (!string.Equals(_activeAutoGameName, matchedRule.GameName, StringComparison.OrdinalIgnoreCase))
             {
                 _activeAutoGameName = matchedRule.GameName;
-                Settings.Profile = targetProfile.Clone();
-                Settings.ActivePresetName = profileDisplayName;
+                Settings.Profile = matchedRule.CustomProfile.Clone();
+                Settings.ActivePresetName = matchedRule.GameName;
                 Settings.IsEnabled = true;
                 Engine.Apply(Settings.Profile, true, Settings.TargetDisplayDevice);
                 RefreshTrayState();
                 _window?.SyncFromController();
 
-                ShowOsd(matchedRule.GameName, $"{profileDisplayName} • {targetProfile.DigitalVibrance:0}%", true);
+                ShowOsd(matchedRule.GameName, $"Vibrance {matchedRule.CustomProfile.DigitalVibrance:0}% · γ {matchedRule.CustomProfile.Gamma:0.00}", true);
             }
         }
         else if (_activeAutoGameName is not null)
         {
             _activeAutoGameName = null;
-            var fallbackPreset = FindPresetByName(Settings.DesktopPresetName);
             if (_savedDesktopProfileBeforeGame is not null)
             {
                 Settings.Profile = _savedDesktopProfileBeforeGame.Clone();
                 Settings.ActivePresetName = _savedDesktopPresetNameBeforeGame ?? Settings.DesktopPresetName;
                 _savedDesktopProfileBeforeGame = null;
             }
-            else if (fallbackPreset is not null)
-            {
-                Settings.Profile = fallbackPreset.Profile.Clone();
-                Settings.ActivePresetName = fallbackPreset.Name;
-            }
 
             Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
             RefreshTrayState();
             _window?.SyncFromController();
 
-            ShowOsd(Loc.T("desktop_fallback"), Settings.ActivePresetName, Settings.IsEnabled);
+            ShowOsd("OnyxColor", Settings.ActivePresetName, Settings.IsEnabled);
         }
     }
 
@@ -537,6 +534,7 @@ public sealed class AppController : IDisposable
         _window ??= new MainWindow(this);
         _window.ApplyLocalization();
         _window.SyncFromController();
+        _window.RebuildGamesPanel();
         if (!_window.IsVisible)
             _window.Show();
         if (_window.WindowState == WindowState.Minimized)
@@ -574,12 +572,17 @@ public sealed class AppController : IDisposable
 
     private void RefreshTrayState()
     {
-        string label = _activeAutoGameName is not null
-            ? $"{_activeAutoGameName} ({Settings.ActivePresetName})"
-            : Settings.ActivePresetName;
+        string label = _activeAutoGameName ?? Settings.ActivePresetName;
         var gpu = Engine.PrimaryGpu;
-        string gpuShort = $"{gpu.Vendor} • {gpu.Name}";
-        _tray?.UpdateState(Settings.IsEnabled, Settings.StartWithWindows, label, gpuShort, GetAllPresets());
+        string gpuShort = $"{gpu.Vendor} · {gpu.Name}";
+        _tray?.UpdateState(
+            Settings.IsEnabled,
+            Settings.GameAutoSwitchEnabled,
+            Settings.StartWithWindows,
+            label,
+            gpuShort,
+            GetAllPresets(),
+            Settings.GameRules);
     }
 
     public void Dispose()

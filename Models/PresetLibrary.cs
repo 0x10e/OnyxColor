@@ -133,18 +133,4 @@ public static class PresetLibrary
             }
         }
     ];
-
-    public static List<GameProfileRule> GetDefaultGameTemplates() =>
-    [
-        new GameProfileRule { GameName = "Counter-Strike 2", ProcessName = "cs2.exe", PresetName = "CS2 / Valorant", Enabled = true },
-        new GameProfileRule { GameName = "VALORANT", ProcessName = "VALORANT-Win64-Shipping.exe", PresetName = "CS2 / Valorant", Enabled = true },
-        new GameProfileRule { GameName = "Apex Legends", ProcessName = "r5apex.exe", PresetName = "Apex / CoD", Enabled = true },
-        new GameProfileRule { GameName = "PUBG: Battlegrounds", ProcessName = "TslGame.exe", PresetName = "PUBG / Tarkov", Enabled = true },
-        new GameProfileRule { GameName = "Escape from Tarkov", ProcessName = "EscapeFromTarkov.exe", PresetName = "PUBG / Tarkov", Enabled = true },
-        new GameProfileRule { GameName = "Fortnite", ProcessName = "FortniteClient-Win64-Shipping.exe", PresetName = "Apex / CoD", Enabled = true },
-        new GameProfileRule { GameName = "Call of Duty", ProcessName = "cod.exe", PresetName = "Apex / CoD", Enabled = true },
-        new GameProfileRule { GameName = "Rainbow Six Siege", ProcessName = "RainbowSix.exe", PresetName = "PUBG / Tarkov", Enabled = true },
-        new GameProfileRule { GameName = "Rust", ProcessName = "RustClient.exe", PresetName = "PUBG / Tarkov", Enabled = true },
-        new GameProfileRule { GameName = "League of Legends", ProcessName = "League of Legends.exe", PresetName = "Apex / CoD", Enabled = false }
-    ];
 }
