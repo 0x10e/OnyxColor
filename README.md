@@ -1,13 +1,13 @@
 <div align="center">
   <img src="Assets/onyxcolor-logo.png" alt="OnyxColor Logo" width="84" />
-  <h1>OnyxColor</h1>
-  <p><strong>Universal, zero-overhead display color &amp; gaming vibrance engine for Windows.</strong></p>
+  <h1>OnyxColor — Universal Digital Vibrance Setter &amp; Display Color Engine</h1>
+  <p><strong>Modern open-source VibranceGUI alternative &amp; Windows display color calibration tool (0–300% Digital Vibrance).</strong></p>
   <p>
     <strong>English</strong> · <a href="README.tr.md">Türkçe</a> · <a href="README.es.md">Español</a>
   </p>
   <p>
-    Works on <strong>NVIDIA</strong>, <strong>AMD</strong>, and <strong>Intel</strong> GPUs using native Windows graphics APIs.<br />
-    Pure black minimalist interface · 0–300% Digital Vibrance · Window-Scoped Game Profiles · Full Monitor DDC/CI · ~5 MB RAM · 0% Idle CPU
+    Works on <strong>NVIDIA</strong>, <strong>AMD Radeon</strong>, and <strong>Intel</strong> GPUs (desktop &amp; laptops) via native Windows graphics APIs.<br />
+    Pure black minimalist interface · 0–300% Digital Vibrance · Per-Monitor &amp; Game-Window Isolation · 16-Bit LUT · DDC/CI · ~5 MB RAM · 0% Idle CPU
   </p>
 
   <p>
@@ -26,12 +26,29 @@
 
 ---
 
-## Why OnyxColor?
+## Why OnyxColor? (VibranceGUI Alternative for Every GPU)
 
-Built-in GPU control panels lock color features behind vendor-specific drivers, cap saturation early, or require heavy background suites. **OnyxColor** talks directly to native Windows display and composition APIs so every Windows PC—whether NVIDIA, AMD, or Intel—gets full color calibration, extended 0–300% Digital Vibrance, per-game custom profiles, and hardware monitor controls with virtually zero system overhead.
+Built-in GPU control panels and legacy vibrance tools like VibranceGUI lock saturation behind vendor-specific drivers (often breaking on Intel laptops, AMD updates, or dual-monitor setups), cap Digital Vibrance at 100%/200%, or lack real display calibration. **OnyxColor** is a lightweight, zero-injection **Digital Vibrance setter and display color engine** built directly on native Windows graphics APIs (`Magnification.dll`, `gdi32.dll`, `dxva2.dll`, `dxgi.dll`) so every Windows 10/11 PC—**NVIDIA, AMD, or Intel**—gets 0–300% saturation, per-monitor and per-game-window isolation, adaptive dark-scene brightening, 16-bit hardware LUTs, and monitor DDC/CI control with virtually zero resource usage.
+
+### OnyxColor vs. VibranceGUI vs. GPU Control Panels
+
+| Feature | **OnyxColor** | VibranceGUI | NVIDIA / AMD / Intel Panels |
+| --- | :---: | :---: | :---: |
+| **Works on NVIDIA + AMD + Intel (incl. Laptops)** | ✅ Universal | ⚠️ Driver-dependent | ❌ Vendor-locked |
+| **Digital Vibrance Range** | **0% – 300%** | 0% – 100% / 200% | Capped |
+| **Per-Monitor & Game-Window-Only Isolation** | ✅ Keeps 2nd monitor untouched | ❌ Affects display globally | ❌ Global |
+| **Adaptive Dark-Scene Brightening (Black Equalizer)** | ✅ Real-time + Manual 16-bit LUT | ❌ | ⚠️ Monitor-only |
+| **16-Bit Hardware Gamma, RGB & Filmic S-Curve** | ✅ Full | ❌ | ⚠️ Basic |
+| **Installed Game Auto-Detection (Steam / Epic / Riot)** | ✅ Official icons & zero CPU hook | ⚠️ Manual list + polling | ⚠️ Heavy suite |
+| **Custom Hotkeys for Your Saved Profiles** | ✅ Any key / combo | ❌ | ❌ |
+| **Physical Monitor Brightness & Contrast (DDC/CI)** | ✅ With backup & factory reset | ❌ | ❌ |
+| **8 Accessibility Color Filters (FPS, Colorblind, etc.)** | ✅ Instant | ❌ | ❌ |
+| **Background Resource Usage** | **~5 MB RAM · 0.0% CPU** | ~25 MB | 150–500 MB |
+| **Open Source & Auto-Updates** | ✅ MIT + GitHub Releases | ❌ Closed source | ❌ |
 
 - **GPU-Agnostic Engine** — Runs on any Windows 10/11 graphics adapter via DWM 5×5 GPU color matrices (`Magnification.dll`), per-monitor 16-bit hardware LUTs (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`), and DXGI (`dxgi.dll`).
 - **Clean GPU Override & Restoration** — While OnyxColor is active, it overrides existing GPU driver LUT and color matrix curves so driver profiles never clash. Disabling or exiting OnyxColor restores your exact pre-launch GPU driver settings.
+- **Anti-Cheat Safe (Zero Injection)** — Never injects DLLs, never hooks DirectX/Vulkan/OpenGL, and never touches game memory. Safe for Counter-Strike 2 (VAC), VALORANT (Vanguard), Apex Legends / Fortnite (EAC), and Call of Duty.
 - **Ultra-Low Footprint** — Releases visual surfaces and trims its working set when minimized to the taskbar tray (**~5 MB working set RAM**, **0.0% idle CPU**, zero polling).
 - **8 Built-in Languages** — Automatically matches your Windows system language (**English, Türkçe, Español, Deutsch, Français, Português, Русский, 日本語**) with instant live switching in Settings.
 
@@ -94,7 +111,7 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 - All configuration is stored cleanly in `%LOCALAPPDATA%\OnyxColor` across separate atomic JSON files (`settings.json`, `games.json`, `profiles.json`, `monitor-backups.json`) with a 1-click **`Open Folder`** button in Settings.
 
-### 5. Customizable Per-Mode Hotkeys & Settings (`Hotkeys` & `Settings` Tabs)
+### 6. Customizable Per-Mode Hotkeys & Settings (`Hotkeys` & `Settings` Tabs)
 
 - **Assign Any Key to Your Saved Profiles** — Save your own custom profiles with **`+ Save`**, then open the **`Hotkeys`** tab, click **`Assign`** next to any of your profiles (`Default`, `My Competitive`, `My Night`, etc.), and press any key or combo (`Alt + 1`, `Alt + 2`, `F8`) to switch live in-game.
 - **Customizable Action Shortcuts** — Rebind Toggle Active/Original (`Ctrl + Alt + V`), Cycle Your Profiles (`Ctrl + Alt + P`), Digital Vibrance ±15% (`Ctrl + Alt + ↑ / ↓`), and Reset (`Ctrl + Alt + R`) to any keys you prefer.
@@ -123,6 +140,22 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
     <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom Taskbar Tray Menu" width="250" /><br /><sub><strong>Custom Obsidian Taskbar Tray Menu</strong> — Game detection toggle, official game icons &amp; quick presets</sub></td>
   </tr>
 </table>
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+### How is OnyxColor different from VibranceGUI?
+OnyxColor works universally across **NVIDIA, AMD Radeon, and Intel (including laptops)** without relying on vendor driver APIs, unlocks **0–300% Digital Vibrance**, isolates saturation to **a single monitor or only the active game window** (leaving your second monitor untouched), includes a **16-bit hardware LUT Black Equalizer**, **real-time adaptive dark-scene brightening**, **DDC/CI monitor brightness/contrast with backup**, **custom profile hotkeys**, and is completely **free and open source**.
+
+### Does Digital Vibrance work on AMD and Intel laptops?
+Yes. Because OnyxColor uses native Windows DWM 5×5 GPU color composition (`Magnification.dll`) and 16-bit display LUTs (`gdi32.dll`), it works identically on NVIDIA GeForce, AMD Radeon, Intel UHD/Iris/Arc, and hybrid Optimus/MUX laptops.
+
+### Is OnyxColor safe with VAC, Vanguard, Easy Anti-Cheat, and BattlEye?
+Yes. OnyxColor never injects code into games, never hooks DirectX/Vulkan/OpenGL, and never reads game memory. It only communicates with standard Windows display and window-focus APIs.
+
+### Can I apply vibrance to only one monitor or only when a game is open?
+Yes. Pick your target monitor directly in the top header bar to isolate both the 5×5 color matrix and 16-bit LUT to that single screen, and enable **Active only when a game is open** + **Apply Only to Game Window** in the **Games** tab so desktop and secondary screens remain completely untouched.
 
 ---
 

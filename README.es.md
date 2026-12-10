@@ -1,7 +1,7 @@
 <div align="center">
   <img src="Assets/onyxcolor-logo.png" alt="OnyxColor Logo" width="84" />
-  <h1>OnyxColor</h1>
-  <p><strong>Motor universal y ultraligero de color de pantalla y vibrance para Windows.</strong></p>
+  <h1>OnyxColor — Digital Vibrance (0–300%) y Motor de Color para Windows</h1>
+  <p><strong>Alternativa moderna y de código abierto a VibranceGUI para NVIDIA, AMD e Intel con calibración de pantalla y perfiles por juego.</strong></p>
   <p>
     <a href="README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <strong>Español</strong>
   </p>

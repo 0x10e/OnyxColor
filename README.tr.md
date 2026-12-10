@@ -1,7 +1,7 @@
 <div align="center">
   <img src="Assets/onyxcolor-logo.png" alt="OnyxColor Logo" width="84" />
-  <h1>OnyxColor</h1>
-  <p><strong>Windows için evrensel, sıfır sistem yüklü ekran renk ve oyun canlılığı motoru.</strong></p>
+  <h1>OnyxColor — Evrensel Digital Vibrance &amp; Ekran Renk Ayarlama Programı</h1>
+  <p><strong>NVIDIA, AMD ve Intel için açık kaynaklı VibranceGUI alternatifi ve Windows ekran doygunluk (%0–300) motoru.</strong></p>
   <p>
     <a href="README.md">English</a> · <strong>Türkçe</strong> · <a href="README.es.md">Español</a>
   </p>
