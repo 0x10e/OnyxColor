@@ -34,7 +34,7 @@ public static class UpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? new Version(1, 3, 0) : new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+            return v is null ? new Version(1, 5, 4) : new Version(v.Major, v.Minor, Math.Max(0, v.Build));
         }
     }
 
@@ -62,7 +62,9 @@ public static class UpdateService
         var current = CurrentVersion;
         try
         {
-            using var resp = await Http.GetAsync(LatestReleaseApiUrl, ct);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+            using var resp = await Http.GetAsync(LatestReleaseApiUrl, timeoutCts.Token);
             if (!resp.IsSuccessStatusCode)
             {
                 return new UpdateCheckResult(false, current, null, string.Empty, string.Empty, string.Empty,
@@ -237,8 +239,8 @@ public static class UpdateService
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("OnyxColor-Updater/1.3");
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("OnyxColor-Updater/1.5");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return client;
     }

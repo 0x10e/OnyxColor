@@ -152,7 +152,6 @@ public sealed class AppController : IDisposable
                 ApplyPreset(preset, showToast: true);
         });
 
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         ApplySystemSettings(saveNow: false);
         RefreshTrayState();
 
@@ -376,7 +375,8 @@ public sealed class AppController : IDisposable
 
         _editingGameRule = rule;
         Settings.Profile = rule.CustomProfile?.Clone() ?? new ColorProfile();
-        Engine.Apply(Settings.Profile, true, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        ApplyEngineState();
         _window?.SyncFromController();
     }
 
@@ -402,7 +402,8 @@ public sealed class AppController : IDisposable
             .ThenBy(g => g.GameName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        ApplyEngineState();
         SettingsStore.Save(Settings);
         RefreshTrayState();
         _window?.SyncFromController();
@@ -422,7 +423,8 @@ public sealed class AppController : IDisposable
             _desktopPresetBeforeEdit = null;
         }
 
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        ApplyEngineState();
         RefreshTrayState();
         _window?.SyncFromController();
     }
@@ -563,10 +565,13 @@ public sealed class AppController : IDisposable
     public void StepVibrance(double delta)
     {
         Settings.IsEnabled = true;
+        if (Settings.OnlyActiveInGames && _activeAutoGameName is null && _editingGameRule is null)
+            Settings.OnlyActiveInGames = false;
         Settings.Profile.DigitalVibrance = Math.Clamp(Settings.Profile.DigitalVibrance + delta, 0, 300);
         if (_editingGameRule is null)
             Settings.ActivePresetName = Loc.T("custom");
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        ApplyEngineState();
         RefreshTrayState();
         if (_editingGameRule is null)
         {
@@ -581,10 +586,13 @@ public sealed class AppController : IDisposable
     public void ResetToDefault(bool showToast = false)
     {
         _activeAutoGameName = null;
+        _activeGameHwnd = IntPtr.Zero;
+        _savedDesktopProfileBeforeGame = null;
         Settings.Profile.ResetToDefault();
         if (_editingGameRule is null)
             Settings.ActivePresetName = "Default";
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        ApplyEngineState();
         RefreshTrayState();
         if (_editingGameRule is null)
             SettingsStore.Save(Settings);
@@ -763,11 +771,15 @@ public sealed class AppController : IDisposable
 
     public void ShowOrActivateWindow()
     {
+        bool isNew = _window is null;
         _window ??= new MainWindow(this);
-        _window.ApplyLocalization();
-        _window.SyncFromController();
-        _window.RebuildGamesPanel();
-        _window.RebuildHotkeysPanel();
+        if (!isNew)
+        {
+            _window.ApplyLocalization();
+            _window.SyncFromController();
+            _window.RebuildGamesPanel();
+            _window.RebuildHotkeysPanel();
+        }
         if (!_window.IsVisible)
             _window.Show();
         if (_window.WindowState == WindowState.Minimized)
@@ -798,6 +810,13 @@ public sealed class AppController : IDisposable
         IsExiting = true;
         if (_editingGameRule is not null)
             CancelEditGameCustomProfile();
+        // Never overwrite user's saved desktop profile with a temporary in-game profile on exit
+        if (_savedDesktopProfileBeforeGame is not null)
+        {
+            Settings.Profile = _savedDesktopProfileBeforeGame.Clone();
+            Settings.ActivePresetName = _savedDesktopPresetNameBeforeGame ?? Settings.DesktopPresetName;
+            _savedDesktopProfileBeforeGame = null;
+        }
         SettingsStore.Save(Settings);
         Dispose();
         System.Windows.Application.Current.Shutdown();

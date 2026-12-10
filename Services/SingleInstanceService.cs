@@ -2,8 +2,8 @@ namespace OnyxColor.Services;
 
 public sealed class SingleInstanceService : IDisposable
 {
-    private const string MutexName = "Global\\OnyxColor_SingleInstance_v1";
-    private const string SignalEventName = "Global\\OnyxColor_ActivateWindow_v1";
+    private const string MutexName = "Local\\OnyxColor_SingleInstance_v1";
+    private const string SignalEventName = "Local\\OnyxColor_ActivateWindow_v1";
 
     private Mutex? _mutex;
     private EventWaitHandle? _signalEvent;
@@ -15,7 +15,14 @@ public sealed class SingleInstanceService : IDisposable
     {
         try
         {
-            _mutex = new Mutex(initiallyOwned: true, MutexName, out bool createdNew);
+            bool createdNew = false;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                _mutex?.Dispose();
+                _mutex = new Mutex(initiallyOwned: true, MutexName, out createdNew);
+                if (createdNew) break;
+                Thread.Sleep(180);
+            }
             IsPrimaryInstance = createdNew;
 
             if (!createdNew)

@@ -34,6 +34,8 @@ public static class StartupService
             {
                 string? exePath = Environment.ProcessPath;
                 if (string.IsNullOrWhiteSpace(exePath)) return false;
+                if (System.IO.Path.GetFileName(exePath).Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase))
+                    return false;
 
                 string command = startMinimized
                     ? $"\"{exePath}\" --minimized"

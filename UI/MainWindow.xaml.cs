@@ -1119,8 +1119,10 @@ public partial class MainWindow : Window
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ChangedButton == MouseButton.Left)
-            DragMove();
+        if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
+        {
+            try { DragMove(); } catch { }
+        }
     }
 
     private void MasterToggle_Click(object sender, RoutedEventArgs e)
@@ -1230,9 +1232,17 @@ public partial class MainWindow : Window
                 current: existing,
                 onBound: binding =>
                 {
-                    if (binding.IsBound) s.PresetHotkeys[presetName] = binding;
-                    else s.PresetHotkeys.Remove(presetName);
+                    if (binding.IsBound)
+                    {
+                        s.PresetHotkeys[presetName] = binding;
+                        s.GlobalHotkeysEnabled = true;
+                    }
+                    else
+                    {
+                        s.PresetHotkeys.Remove(presetName);
+                    }
                     _controller.ApplyHotkeys();
+                    SyncFromController();
                     RebuildHotkeysPanel();
                 }));
         }
@@ -1255,7 +1265,9 @@ public partial class MainWindow : Window
                 onBound: binding =>
                 {
                     setter(binding);
+                    if (binding.IsBound) s.GlobalHotkeysEnabled = true;
                     _controller.ApplyHotkeys();
+                    SyncFromController();
                     RebuildHotkeysPanel();
                 }));
         }

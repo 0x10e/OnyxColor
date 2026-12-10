@@ -113,6 +113,7 @@ public sealed class WindowMagnifierOverlay : IDisposable
     private static bool _classRegistered;
     private static WndProcDelegate? _staticWndProc;
 
+    private readonly Dispatcher? _dispatcher;
     private readonly DispatcherTimer? _trackTimer;
     private IntPtr _hostHwnd;
     private IntPtr _magHwnd;
@@ -129,17 +130,43 @@ public sealed class WindowMagnifierOverlay : IDisposable
 
     public WindowMagnifierOverlay(Dispatcher? dispatcher = null)
     {
+        _dispatcher = dispatcher;
         if (dispatcher is not null)
         {
             _trackTimer = new DispatcherTimer(DispatcherPriority.Render, dispatcher)
             {
-                Interval = TimeSpan.FromMilliseconds(33) // ~30Hz bounds sync only while game window is active
+                Interval = TimeSpan.FromMilliseconds(33) // ~30Hz bounds sync only while active
             };
             _trackTimer.Tick += (_, _) => SyncWindowBounds();
         }
     }
 
-    public bool ApplyToWindow(IntPtr targetHwnd, MagColorEffect effect)
+    private T RunOnUi<T>(Func<T> func, T fallback)
+    {
+        if (_dispatcher is null || _dispatcher.CheckAccess())
+            return func();
+        if (_dispatcher.HasShutdownStarted)
+            return fallback;
+        try { return _dispatcher.Invoke(func); }
+        catch { return fallback; }
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_dispatcher is null || _dispatcher.CheckAccess())
+        {
+            action();
+            return;
+        }
+        if (_dispatcher.HasShutdownStarted) return;
+        try { _dispatcher.Invoke(action); }
+        catch { }
+    }
+
+    public bool ApplyToWindow(IntPtr targetHwnd, MagColorEffect effect) =>
+        RunOnUi(() => ApplyToWindowCore(targetHwnd, effect), false);
+
+    private bool ApplyToWindowCore(IntPtr targetHwnd, MagColorEffect effect)
     {
         if (_disposed || targetHwnd == IntPtr.Zero || !IsWindow(targetHwnd))
         {
@@ -173,7 +200,10 @@ public sealed class WindowMagnifierOverlay : IDisposable
         return false;
     }
 
-    public bool ApplyToMonitorRect(NativeRect monitorRect, MagColorEffect effect)
+    public bool ApplyToMonitorRect(NativeRect monitorRect, MagColorEffect effect) =>
+        RunOnUi(() => ApplyToMonitorRectCore(monitorRect, effect), false);
+
+    private bool ApplyToMonitorRectCore(NativeRect monitorRect, MagColorEffect effect)
     {
         if (_disposed || monitorRect.Width < 64 || monitorRect.Height < 64)
         {
@@ -207,7 +237,9 @@ public sealed class WindowMagnifierOverlay : IDisposable
         return false;
     }
 
-    public void Hide()
+    public void Hide() => RunOnUi(HideCore);
+
+    private void HideCore()
     {
         _trackTimer?.Stop();
         _targetHwnd = IntPtr.Zero;
@@ -351,18 +383,21 @@ public sealed class WindowMagnifierOverlay : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        Hide();
-
-        if (_magHwnd != IntPtr.Zero)
+        RunOnUi(() =>
         {
-            try { DestroyWindow(_magHwnd); } catch { }
-            _magHwnd = IntPtr.Zero;
-        }
+            HideCore();
 
-        if (_hostHwnd != IntPtr.Zero)
-        {
-            try { DestroyWindow(_hostHwnd); } catch { }
-            _hostHwnd = IntPtr.Zero;
-        }
+            if (_magHwnd != IntPtr.Zero)
+            {
+                try { DestroyWindow(_magHwnd); } catch { }
+                _magHwnd = IntPtr.Zero;
+            }
+
+            if (_hostHwnd != IntPtr.Zero)
+            {
+                try { DestroyWindow(_hostHwnd); } catch { }
+                _hostHwnd = IntPtr.Zero;
+            }
+        });
     }
 }
