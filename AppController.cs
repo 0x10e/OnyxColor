@@ -11,7 +11,7 @@ namespace OnyxColor;
 
 /// <summary>
 /// Central low-overhead application coordinator linking ColorEngine, GameDetector,
-/// Installed Game Scanner, Custom Tray Menu, Global Hotkeys, OSD Toast, Localization, and MainWindow.
+/// Installed Game Scanner, Custom Tray Menu, Customizable Hotkeys, OSD Toast, Localization, and MainWindow.
 /// </summary>
 public sealed class AppController : IDisposable
 {
@@ -39,6 +39,10 @@ public sealed class AppController : IDisposable
     public string? ActiveAutoGameName => _activeAutoGameName;
     public GameProfileRule? EditingGameRule => _editingGameRule;
 
+    public bool ShouldEffectBeActiveNow =>
+        _editingGameRule is not null ||
+        (Settings.IsEnabled && (!Settings.OnlyActiveInGames || _activeAutoGameName is not null));
+
     public AppController(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
@@ -62,7 +66,7 @@ public sealed class AppController : IDisposable
         _lutGuardTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         _lutGuardTimer.Tick += (_, _) =>
         {
-            if (Settings.IsEnabled)
+            if (ShouldEffectBeActiveNow)
                 Engine.ReapplyCurrent();
         };
 
@@ -74,23 +78,6 @@ public sealed class AppController : IDisposable
     {
         if (!_singleInstance.Acquire(() => _dispatcher.BeginInvoke(ShowOrActivateWindow)))
             return false;
-
-        // Discover installed games cleanly on first launch (all unconfigured/off until user configures them)
-        if (!Settings.HasPerformedInitialGameScan)
-        {
-            Settings.HasPerformedInitialGameScan = true;
-            _ = Task.Run(GameScannerService.ScanInstalledGames).ContinueWith(t =>
-            {
-                if (t.IsCompletedSuccessfully)
-                {
-                    _dispatcher.BeginInvoke(() =>
-                    {
-                        MergeScannedGames(t.Result);
-                        _window?.RebuildGamesPanel();
-                    });
-                }
-            });
-        }
 
         _tray = new TrayService();
         _tray.OpenWindowRequested += () => _dispatcher.BeginInvoke(ToggleWindowVisibility);
@@ -122,8 +109,14 @@ public sealed class AppController : IDisposable
         _hotkeys.ResetRequested += () => _dispatcher.BeginInvoke(() => ResetToDefault(showToast: true));
         _hotkeys.CyclePresetRequested += () => _dispatcher.BeginInvoke(CycleNextPreset);
         _hotkeys.VibranceStepRequested += delta => _dispatcher.BeginInvoke(() => StepVibrance(delta));
+        _hotkeys.PresetHotkeyTriggered += name => _dispatcher.BeginInvoke(() =>
+        {
+            var preset = FindPresetByName(name);
+            if (preset is not null)
+                ApplyPreset(preset, showToast: true);
+        });
 
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         ApplySystemSettings(saveNow: false);
         RefreshTrayState();
 
@@ -154,6 +147,7 @@ public sealed class AppController : IDisposable
         _window?.ApplyLocalization();
         _window?.SyncFromController();
         _window?.RebuildGamesPanel();
+        _window?.RebuildHotkeysPanel();
     }
 
     public int ScanAndMergeInstalledGames()
@@ -170,7 +164,6 @@ public sealed class AppController : IDisposable
         {
             if (existingByKey.TryGetValue(g.NormalizedProcessName, out var existing))
             {
-                // Backfill missing real exe path for icon extraction
                 if (string.IsNullOrWhiteSpace(existing.ExecutablePath) && !string.IsNullOrWhiteSpace(g.ExecutablePath))
                     existing.ExecutablePath = g.ExecutablePath;
             }
@@ -181,12 +174,12 @@ public sealed class AppController : IDisposable
             }
         }
 
-        // Keep user-configured games pinned at the top, followed by alphabetical detected games
         Settings.GameRules = Settings.GameRules
             .OrderByDescending(g => g.CustomProfile is not null)
             .ThenBy(g => g.GameName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
+        Settings.HasPerformedInitialGameScan = true;
         SettingsStore.Save(Settings);
         RefreshTrayState();
         return scanned.Count;
@@ -240,7 +233,6 @@ public sealed class AppController : IDisposable
 
         _editingGameRule = rule;
         Settings.Profile = rule.CustomProfile?.Clone() ?? new ColorProfile();
-        Settings.IsEnabled = true;
         Engine.Apply(Settings.Profile, true, Settings.TargetDisplayDevice);
         _window?.SyncFromController();
     }
@@ -267,7 +259,7 @@ public sealed class AppController : IDisposable
             .ThenBy(g => g.GameName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         SettingsStore.Save(Settings);
         RefreshTrayState();
         _window?.SyncFromController();
@@ -287,14 +279,14 @@ public sealed class AppController : IDisposable
             _desktopPresetBeforeEdit = null;
         }
 
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         _window?.SyncFromController();
     }
 
     public void ApplyAndScheduleSave()
     {
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         if (_editingGameRule is null)
         {
@@ -306,7 +298,7 @@ public sealed class AppController : IDisposable
     public void SetEnabled(bool enabled, bool showToast = false)
     {
         Settings.IsEnabled = enabled;
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         SettingsStore.Save(Settings);
         _window?.SyncFromController();
@@ -319,7 +311,7 @@ public sealed class AppController : IDisposable
     }
 
     public void SetComparingOriginal(bool comparing) =>
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice, comparingOriginal: comparing);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, comparingOriginal: comparing);
 
     public void ApplyPreset(NamedPreset preset, bool showToast = false)
     {
@@ -327,14 +319,14 @@ public sealed class AppController : IDisposable
         if (_editingGameRule is null)
             Settings.ActivePresetName = preset.Name;
         Settings.IsEnabled = true;
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         if (_editingGameRule is null)
             SettingsStore.Save(Settings);
         _window?.SyncFromController();
 
         if (showToast)
-            ShowOsd(preset.Name, $"Vibrance {preset.Profile.DigitalVibrance:0}% · γ {preset.Profile.Gamma:0.00}", true);
+            ShowOsd(preset.Name, $"Vibrance {preset.Profile.DigitalVibrance:0}% · Dark {preset.Profile.DarkAreaBoost:0}%", true);
     }
 
     public void CycleNextPreset()
@@ -353,7 +345,7 @@ public sealed class AppController : IDisposable
         Settings.Profile.DigitalVibrance = Math.Clamp(Settings.Profile.DigitalVibrance + delta, 0, 300);
         if (_editingGameRule is null)
             Settings.ActivePresetName = Loc.T("custom");
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         if (_editingGameRule is null)
         {
@@ -371,7 +363,7 @@ public sealed class AppController : IDisposable
         Settings.Profile.ResetToDefault();
         if (_editingGameRule is null)
             Settings.ActivePresetName = "Default";
-        Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         if (_editingGameRule is null)
             SettingsStore.Save(Settings);
@@ -387,11 +379,8 @@ public sealed class AppController : IDisposable
             p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
 
         if (existing is not null)
-        {
             existing.Profile = Settings.Profile.Clone();
-        }
         else
-        {
             Settings.CustomPresets.Add(new NamedPreset
             {
                 Name = name,
@@ -400,20 +389,23 @@ public sealed class AppController : IDisposable
                 IsBuiltIn = false,
                 Profile = Settings.Profile.Clone()
             });
-        }
 
         Settings.ActivePresetName = name;
         RefreshTrayState();
         SettingsStore.Save(Settings);
+        _window?.RebuildHotkeysPanel();
     }
 
     public void DeleteCustomPreset(string name)
     {
         Settings.CustomPresets.RemoveAll(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+        Settings.PresetHotkeys.Remove(name);
         if (string.Equals(Settings.ActivePresetName, name, StringComparison.OrdinalIgnoreCase))
             Settings.ActivePresetName = Loc.T("custom");
+        ApplyHotkeys();
         RefreshTrayState();
         SettingsStore.Save(Settings);
+        _window?.RebuildHotkeysPanel();
     }
 
     public bool ImportPresetFromFile(string filePath, out string importedName)
@@ -437,34 +429,44 @@ public sealed class AppController : IDisposable
 
         importedName = preset.Name;
         ApplyPreset(preset, showToast: true);
+        _window?.RebuildHotkeysPanel();
         return true;
+    }
+
+    public void ApplyHotkeys()
+    {
+        _hotkeys.ApplyBindings(Settings);
+        SettingsStore.Save(Settings);
     }
 
     public void ApplySystemSettings(bool saveNow = true)
     {
         StartupService.SetEnabled(Settings.StartWithWindows, Settings.StartMinimized);
-
-        if (Settings.GlobalHotkeysEnabled) _hotkeys.Enable();
-        else _hotkeys.Disable();
+        _hotkeys.ApplyBindings(Settings);
 
         if (Settings.LutGuardEnabled) _lutGuardTimer.Start();
         else _lutGuardTimer.Stop();
 
-        if (Settings.GameAutoSwitchEnabled) _gameDetector.Start();
+        if (Settings.GameAutoSwitchEnabled || Settings.OnlyActiveInGames)
+            _gameDetector.Start();
         else
         {
             _gameDetector.Stop();
             _activeAutoGameName = null;
         }
 
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
         RefreshTrayState();
         if (saveNow) SettingsStore.Save(Settings);
     }
 
     private void HandleForegroundProcess(string procName)
     {
-        if (!Settings.GameAutoSwitchEnabled || IsExiting || _editingGameRule is not null) return;
-        if (string.Equals(procName, "onyxcolor", StringComparison.OrdinalIgnoreCase)) return;
+        if ((!Settings.GameAutoSwitchEnabled && !Settings.OnlyActiveInGames) || IsExiting || _editingGameRule is not null)
+            return;
+
+        if (string.Equals(procName, "onyxcolor", StringComparison.OrdinalIgnoreCase))
+            return;
 
         var matchedRule = Settings.GameRules.FirstOrDefault(r =>
             r.Enabled &&
@@ -484,12 +486,11 @@ public sealed class AppController : IDisposable
                 _activeAutoGameName = matchedRule.GameName;
                 Settings.Profile = matchedRule.CustomProfile.Clone();
                 Settings.ActivePresetName = matchedRule.GameName;
-                Settings.IsEnabled = true;
-                Engine.Apply(Settings.Profile, true, Settings.TargetDisplayDevice);
+                Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
                 RefreshTrayState();
                 _window?.SyncFromController();
 
-                ShowOsd(matchedRule.GameName, $"Vibrance {matchedRule.CustomProfile.DigitalVibrance:0}% · γ {matchedRule.CustomProfile.Gamma:0.00}", true);
+                ShowOsd(matchedRule.GameName, $"Vibrance {matchedRule.CustomProfile.DigitalVibrance:0}% · Dark {matchedRule.CustomProfile.DarkAreaBoost:0}%", true);
             }
         }
         else if (_activeAutoGameName is not null)
@@ -502,11 +503,11 @@ public sealed class AppController : IDisposable
                 _savedDesktopProfileBeforeGame = null;
             }
 
-            Engine.Apply(Settings.Profile, Settings.IsEnabled, Settings.TargetDisplayDevice);
+            Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
             RefreshTrayState();
             _window?.SyncFromController();
 
-            ShowOsd("OnyxColor", Settings.ActivePresetName, Settings.IsEnabled);
+            ShowOsd("OnyxColor", Settings.OnlyActiveInGames ? Loc.T("showing_original") : Settings.ActivePresetName, ShouldEffectBeActiveNow);
         }
     }
 
@@ -535,6 +536,7 @@ public sealed class AppController : IDisposable
         _window.ApplyLocalization();
         _window.SyncFromController();
         _window.RebuildGamesPanel();
+        _window.RebuildHotkeysPanel();
         if (!_window.IsVisible)
             _window.Show();
         if (_window.WindowState == WindowState.Minimized)
@@ -576,7 +578,7 @@ public sealed class AppController : IDisposable
         var gpu = Engine.PrimaryGpu;
         string gpuShort = $"{gpu.Vendor} · {gpu.Name}";
         _tray?.UpdateState(
-            Settings.IsEnabled,
+            ShouldEffectBeActiveNow,
             Settings.GameAutoSwitchEnabled,
             Settings.StartWithWindows,
             label,

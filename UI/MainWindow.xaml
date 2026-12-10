@@ -106,12 +106,13 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- 4 Clean Tabs -->
+                    <!-- 5 Clean Tabs -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <RadioButton x:Name="TabColor" Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="True" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabChannels" Style="{StaticResource NavTab}" GroupName="Nav" Margin="4,0,0,0" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabDisplay" Style="{StaticResource NavTab}" GroupName="Nav" Margin="4,0,0,0" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabSystem" Style="{StaticResource NavTab}" GroupName="Nav" Margin="4,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabChannels" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabHotkeys" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabDisplay" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabSystem" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
                     </StackPanel>
 
                     <!-- Clean Preset Dropdown + Save / Import / Export / Reset -->
@@ -174,6 +175,17 @@
                                 </StackPanel>
                             </Border>
 
+                            <!-- Dedicated Dark-Area Brightening Card -->
+                            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14,16,6" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblSecDarkBoost" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
+                                    <controls:ColorSliderRow x:Name="SliderDarkBoost" Minimum="0" Maximum="100" DefaultValue="0" TickStep="1"/>
+                                    <controls:ColorSliderRow x:Name="SliderDarkRange" Minimum="15" Maximum="75" DefaultValue="42" TickStep="1"/>
+                                    <controls:ColorSliderRow x:Name="SliderNightVis" Minimum="0" Maximum="100" DefaultValue="0" TickStep="1"/>
+                                </StackPanel>
+                            </Border>
+
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14,16,6">
                                 <StackPanel>
@@ -230,7 +242,28 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- TAB 3: DISPLAY & FILTERS -->
+                        <!-- TAB 3: CUSTOM HOTKEYS (ACTIONS & COLOR MODES) -->
+                        <StackPanel x:Name="PanelHotkeys" Visibility="Collapsed">
+                            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblSecHkModes" FontSize="10.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
+                                    <StackPanel x:Name="HotkeyModesPanel"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblSecHkActions" FontSize="10.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
+                                    <StackPanel x:Name="HotkeyActionsPanel"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- TAB 4: DISPLAY & FILTERS -->
                         <StackPanel x:Name="PanelDisplay" Visibility="Collapsed">
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
@@ -449,11 +482,12 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
 
                             <!-- Game Detection Header + Master Auto-Switch Toggle -->
-                            <Grid Grid.Row="0" Margin="0,0,0,9">
+                            <Grid Grid.Row="0" Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -466,27 +500,43 @@
                                           VerticalAlignment="Center" Click="SystemToggle_Click"/>
                             </Grid>
 
-                            <!-- Quick Action Buttons: Scan PC | + .exe | Running Window -->
-                            <Grid Grid.Row="1" Margin="0,0,0,8">
+                            <!-- Active Only In-Game Mode Toggle -->
+                            <Grid Grid.Row="1" Margin="0,0,0,9">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="LblOnlyInGames" Grid.Column="0" FontSize="11" Foreground="{StaticResource TextSecondary}"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                <CheckBox x:Name="ChkOnlyInGames" Grid.Column="1" Style="{StaticResource MinimalToggle}"
+                                          VerticalAlignment="Center" Click="SystemToggle_Click">
+                                    <CheckBox.LayoutTransform>
+                                        <ScaleTransform ScaleX="0.86" ScaleY="0.86"/>
+                                    </CheckBox.LayoutTransform>
+                                </CheckBox>
+                            </Grid>
+
+                            <!-- Quick Action Buttons: Detect Games | + .exe | Running Window -->
+                            <Grid Grid.Row="2" Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <Button x:Name="BtnScanGames" Grid.Column="0" Style="{StaticResource PillButton}" Tag="Active"
-                                        Padding="8,5" FontSize="11" Click="ScanInstalledGames_Click" Margin="0,0,5,0"/>
+                                        Padding="8,5.5" FontSize="11" Click="ScanInstalledGames_Click" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnBrowseExe" Grid.Column="1" Style="{StaticResource PillButton}"
-                                        Padding="8,5" FontSize="11" Click="BrowseGameExe_Click" Margin="0,0,5,0"/>
+                                        Padding="8,5.5" FontSize="11" Click="BrowseGameExe_Click" Margin="0,0,5,0"/>
                                 <Button x:Name="BtnPickRunning" Grid.Column="2" Style="{StaticResource PillButton}"
-                                        Padding="8,5" FontSize="11" Click="PickRunningProcess_Click"/>
+                                        Padding="8,5.5" FontSize="11" Click="PickRunningProcess_Click"/>
                             </Grid>
 
                             <!-- On-Demand Running Window Picker -->
-                            <ComboBox x:Name="RunningProcessPicker" Grid.Row="2" Style="{StaticResource DarkComboBox}"
+                            <ComboBox x:Name="RunningProcessPicker" Grid.Row="3" Style="{StaticResource DarkComboBox}"
                                       Visibility="Collapsed" Margin="0,0,0,8" SelectionChanged="RunningProcessPicker_SelectionChanged"/>
 
                             <!-- Detected & Added Games List with Real .exe Icons -->
-                            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                            <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                           Padding="0,0,4,0">
                                 <StackPanel x:Name="RightGamesListPanel"/>
                             </ScrollViewer>

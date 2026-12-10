@@ -68,7 +68,8 @@ public static class Loc
 
             ["tab_color"] = "Color",
             ["tab_channels"] = "RGB & Curve",
-            ["tab_display"] = "Display & Filters",
+            ["tab_hotkeys"] = "Hotkeys",
+            ["tab_display"] = "Display",
             ["tab_system"] = "Settings",
 
             ["sec_core"] = "CORE COLOR & DIGITAL VIBRANCE",
@@ -78,6 +79,23 @@ public static class Loc
             ["sl_brightness"] = "Brightness",
             ["sl_contrast"] = "Contrast",
             ["sl_gamma"] = "Hardware Gamma (16-bit LUT)",
+
+            ["sec_dark_boost"] = "DARK-AREA BRIGHTENING (BLACK EQUALIZER)",
+            ["sl_dark_boost"] = "Dark-Area Brightening",
+            ["sl_dark_range"] = "Shadow Reach Range",
+            ["sl_night_vis"] = "Night Visibility Floor Lift",
+
+            ["sec_hk_actions"] = "ACTION SHORTCUTS",
+            ["sec_hk_modes"] = "COLOR MODE SHORTCUTS (CLICK TO ASSIGN KEY)",
+            ["hk_press_key"] = "Press key...",
+            ["hk_assign"] = "Assign",
+            ["hk_toggle"] = "Toggle Active / Original",
+            ["hk_cycle"] = "Cycle Next Color Mode",
+            ["hk_vib_up"] = "Digital Vibrance +15%",
+            ["hk_vib_down"] = "Digital Vibrance -15%",
+            ["hk_reset"] = "Reset to Default",
+            ["only_in_games"] = "Active only when a game is open",
+            ["detect_games_btn"] = "Detect Games",
 
             ["sec_wb"] = "WHITE BALANCE & TONE",
             ["sl_temp"] = "Color Temperature (Kelvin)",
@@ -192,7 +210,8 @@ public static class Loc
 
             ["tab_color"] = "Renk",
             ["tab_channels"] = "RGB & Eğri",
-            ["tab_display"] = "Ekran & Filtre",
+            ["tab_hotkeys"] = "Kısayollar",
+            ["tab_display"] = "Ekran",
             ["tab_system"] = "Ayarlar",
 
             ["sec_core"] = "TEMEL RENK & DIGITAL VIBRANCE",
@@ -202,6 +221,23 @@ public static class Loc
             ["sl_brightness"] = "Parlaklık",
             ["sl_contrast"] = "Kontrast",
             ["sl_gamma"] = "Donanım Gama (16-bit LUT)",
+
+            ["sec_dark_boost"] = "KARANLIK ALAN AYDINLATMA (DARK BOOST)",
+            ["sl_dark_boost"] = "Karanlık Alan Aydınlatma",
+            ["sl_dark_range"] = "Gölge Etki Aralığı",
+            ["sl_night_vis"] = "Gece Görüşü Desteği",
+
+            ["sec_hk_actions"] = "GENEL KISAYOLLAR",
+            ["sec_hk_modes"] = "RENK MODLARINA TUŞ ATAMA (TIKLA & TUŞA BAS)",
+            ["hk_press_key"] = "Tuşa basın...",
+            ["hk_assign"] = "Tuş Ata",
+            ["hk_toggle"] = "Aktif / Orijinal Geçişi",
+            ["hk_cycle"] = "Sonraki Renk Moduna Geç",
+            ["hk_vib_up"] = "Digital Vibrance +15%",
+            ["hk_vib_down"] = "Digital Vibrance -15%",
+            ["hk_reset"] = "Varsayılana Sıfırla",
+            ["only_in_games"] = "Sadece oyun açıkken aktif et",
+            ["detect_games_btn"] = "Oyunları Tespit Et",
 
             ["sec_wb"] = "BEYAZ DENGESİ & TON",
             ["sl_temp"] = "Renk Sıcaklığı (Kelvin)",
@@ -312,7 +348,8 @@ public static class Loc
 
             ["tab_color"] = "Color",
             ["tab_channels"] = "RGB y Curva",
-            ["tab_display"] = "Pantalla y Filtros",
+            ["tab_hotkeys"] = "Atajos",
+            ["tab_display"] = "Pantalla",
             ["tab_system"] = "Ajustes",
 
             ["sec_core"] = "COLOR BASE Y DIGITAL VIBRANCE",
@@ -322,6 +359,23 @@ public static class Loc
             ["sl_brightness"] = "Brillo",
             ["sl_contrast"] = "Contraste",
             ["sl_gamma"] = "Gamma Hardware (LUT 16-bit)",
+
+            ["sec_dark_boost"] = "ACLARADO DE ZONAS OSCURAS (DARK BOOST)",
+            ["sl_dark_boost"] = "Aclarar Zonas Oscuras",
+            ["sl_dark_range"] = "Rango de Sombras",
+            ["sl_night_vis"] = "Visibilidad Nocturna",
+
+            ["sec_hk_actions"] = "ATAJOS DE ACCIÓN",
+            ["sec_hk_modes"] = "ATAJOS POR MODO DE COLOR (CLIC PARA ASIGNAR)",
+            ["hk_press_key"] = "Pulsa tecla...",
+            ["hk_assign"] = "Asignar",
+            ["hk_toggle"] = "Activar / Original",
+            ["hk_cycle"] = "Siguiente Modo de Color",
+            ["hk_vib_up"] = "Digital Vibrance +15%",
+            ["hk_vib_down"] = "Digital Vibrance -15%",
+            ["hk_reset"] = "Restablecer",
+            ["only_in_games"] = "Activo solo con juego abierto",
+            ["detect_games_btn"] = "Detectar Juegos",
 
             ["sec_wb"] = "BALANCE DE BLANCOS Y TONO",
             ["sl_temp"] = "Temperatura de Color (Kelvin)",

@@ -25,6 +25,10 @@ public partial class MainWindow : Window
     private uint? _pendingDdcContrast;
     private DisplayInfo? _selectedDdcDisplay;
 
+    // Live hotkey capture state
+    private Action<HotkeyBinding>? _capturingHotkeyCallback;
+    private System.Windows.Controls.Button? _capturingButton;
+
     private static readonly (ColorFilterMode Mode, string LocKey)[] FilterModeOptions =
     [
         (ColorFilterMode.None, "flt_none"),
@@ -57,17 +61,20 @@ public partial class MainWindow : Window
 
         Closing += OnWindowClosing;
         Activated += (_, _) => UpdateDiagnostics();
+        PreviewKeyDown += OnWindowPreviewKeyDown;
 
         SyncFromController();
         RebuildGamesPanel();
+        RebuildHotkeysPanel();
     }
 
     public void SelectTab(int index)
     {
         TabColor.IsChecked = index == 0;
         TabChannels.IsChecked = index == 1;
-        TabDisplay.IsChecked = index == 2;
-        TabSystem.IsChecked = index == 3;
+        TabHotkeys.IsChecked = index == 2;
+        TabDisplay.IsChecked = index == 3;
+        TabSystem.IsChecked = index == 4;
     }
 
     public void OnDisplaysChanged()
@@ -97,6 +104,7 @@ public partial class MainWindow : Window
 
             TabColor.Content = Loc.T("tab_color");
             TabChannels.Content = Loc.T("tab_channels");
+            TabHotkeys.Content = Loc.T("tab_hotkeys");
             TabDisplay.Content = Loc.T("tab_display");
             TabSystem.Content = Loc.T("tab_system");
 
@@ -108,6 +116,14 @@ public partial class MainWindow : Window
             SliderBrightness.Label = Loc.T("sl_brightness");
             SliderContrast.Label = Loc.T("sl_contrast");
             SliderGamma.Label = Loc.T("sl_gamma");
+
+            LblSecDarkBoost.Text = Loc.T("sec_dark_boost");
+            SliderDarkBoost.Label = Loc.T("sl_dark_boost");
+            SliderDarkRange.Label = Loc.T("sl_dark_range");
+            SliderNightVis.Label = Loc.T("sl_night_vis");
+
+            LblSecHkModes.Text = Loc.T("sec_hk_modes");
+            LblSecHkActions.Text = Loc.T("sec_hk_actions");
 
             LblSecWb.Text = Loc.T("sec_wb");
             SliderTemperature.Label = Loc.T("sl_temp");
@@ -174,7 +190,8 @@ public partial class MainWindow : Window
             LblCardCurve.Text = Loc.T("card_curve");
             CompareButton.Content = _isComparing ? Loc.T("showing_original") : Loc.T("hold_compare");
             LblSecGameDetect.Text = Loc.T("sec_game_detect");
-            BtnScanGames.Content = Loc.T("scan_btn");
+            LblOnlyInGames.Text = Loc.T("only_in_games");
+            BtnScanGames.Content = Loc.T("detect_games_btn");
             BtnBrowseExe.Content = Loc.T("add_exe_btn");
             BtnPickRunning.Content = Loc.T("pick_win_btn");
 
@@ -215,6 +232,9 @@ public partial class MainWindow : Window
         SliderBrightness.ValueFormatter = v => v > 0 ? $"+{v:0}%" : $"{v:0}%";
         SliderContrast.ValueFormatter = v => $"{v:0}%";
         SliderGamma.ValueFormatter = v => $"{v:0.00}";
+        SliderDarkBoost.ValueFormatter = v => $"{v:0}%";
+        SliderDarkRange.ValueFormatter = v => $"{v:0}%";
+        SliderNightVis.ValueFormatter = v => $"{v:0}%";
         SliderTemperature.ValueFormatter = v => $"{v:0}K";
         SliderHue.ValueFormatter = v => v > 0 ? $"+{v:0}°" : $"{v:0}°";
         SliderTint.ValueFormatter = v => v > 0 ? $"+{v:0}" : $"{v:0}";
@@ -254,6 +274,9 @@ public partial class MainWindow : Window
         SliderBrightness.ValueChanged += v => MutateProfile(p => p.Brightness = v);
         SliderContrast.ValueChanged += v => MutateProfile(p => p.Contrast = v);
         SliderGamma.ValueChanged += v => MutateProfile(p => p.Gamma = v);
+        SliderDarkBoost.ValueChanged += v => MutateProfile(p => p.DarkAreaBoost = v);
+        SliderDarkRange.ValueChanged += v => MutateProfile(p => p.DarkAreaRange = v);
+        SliderNightVis.ValueChanged += v => MutateProfile(p => p.NightVisibility = v);
         SliderTemperature.ValueChanged += v => MutateProfile(p => p.TemperatureKelvin = v);
         SliderHue.ValueChanged += v => MutateProfile(p => p.Hue = v);
         SliderTint.ValueChanged += v => MutateProfile(p => p.Tint = v);
@@ -334,6 +357,9 @@ public partial class MainWindow : Window
             SliderBrightness.SetValueSilent(p.Brightness);
             SliderContrast.SetValueSilent(p.Contrast);
             SliderGamma.SetValueSilent(p.Gamma);
+            SliderDarkBoost.SetValueSilent(p.DarkAreaBoost);
+            SliderDarkRange.SetValueSilent(p.DarkAreaRange);
+            SliderNightVis.SetValueSilent(p.NightVisibility);
             SliderTemperature.SetValueSilent(p.TemperatureKelvin);
             SliderHue.SetValueSilent(p.Hue);
             SliderTint.SetValueSilent(p.Tint);
@@ -363,9 +389,11 @@ public partial class MainWindow : Window
             ChkHotkeys.IsChecked = settings.GlobalHotkeysEnabled;
             ChkLutGuard.IsChecked = settings.LutGuardEnabled;
             ChkGameAutoSwitch.IsChecked = settings.GameAutoSwitchEnabled;
+            ChkOnlyInGames.IsChecked = settings.OnlyActiveInGames;
             ChkGameOsd.IsChecked = settings.ShowGameOsdToast;
 
-            DotGameDetect.Fill = (System.Windows.Media.Brush)FindResource(settings.GameAutoSwitchEnabled ? "AccentGreen" : "TextMuted");
+            DotGameDetect.Fill = (System.Windows.Media.Brush)FindResource(
+                (settings.GameAutoSwitchEnabled || settings.OnlyActiveInGames) ? "AccentGreen" : "TextMuted");
 
             RebuildPresetCombo();
             UpdateFilterModeHighlights(p.FilterMode);
@@ -763,12 +791,14 @@ public partial class MainWindow : Window
 
         UIElement activePanel =
             TabChannels.IsChecked == true ? PanelChannels :
+            TabHotkeys.IsChecked == true ? PanelHotkeys :
             TabDisplay.IsChecked == true ? PanelDisplay :
             TabSystem.IsChecked == true ? PanelSystem :
             PanelColor;
 
         PanelColor.Visibility = ReferenceEquals(activePanel, PanelColor) ? Visibility.Visible : Visibility.Collapsed;
         PanelChannels.Visibility = ReferenceEquals(activePanel, PanelChannels) ? Visibility.Visible : Visibility.Collapsed;
+        PanelHotkeys.Visibility = ReferenceEquals(activePanel, PanelHotkeys) ? Visibility.Visible : Visibility.Collapsed;
         PanelDisplay.Visibility = ReferenceEquals(activePanel, PanelDisplay) ? Visibility.Visible : Visibility.Collapsed;
         PanelSystem.Visibility = ReferenceEquals(activePanel, PanelSystem) ? Visibility.Visible : Visibility.Collapsed;
 
@@ -776,6 +806,190 @@ public partial class MainWindow : Window
 
         if (TabSystem.IsChecked == true)
             UpdateDiagnostics();
+        else if (TabHotkeys.IsChecked == true)
+            RebuildHotkeysPanel();
+    }
+
+    public void RebuildHotkeysPanel()
+    {
+        if (HotkeyModesPanel is null || HotkeyActionsPanel is null) return;
+        CancelHotkeyCapture();
+
+        HotkeyModesPanel.Children.Clear();
+        HotkeyActionsPanel.Children.Clear();
+
+        var s = _controller.Settings;
+
+        // 1. Per Color Mode / Preset Hotkey Assignments
+        foreach (var preset in _controller.GetAllPresets())
+        {
+            string presetName = preset.Name;
+            s.PresetHotkeys.TryGetValue(presetName, out var existing);
+            string sub = $"Vibrance {preset.Profile.DigitalVibrance:0}% · Dark {preset.Profile.DarkAreaBoost:0}% · γ {preset.Profile.Gamma:0.00}";
+
+            HotkeyModesPanel.Children.Add(CreateHotkeyRow(
+                title: presetName,
+                subtitle: sub,
+                current: existing,
+                onBound: binding =>
+                {
+                    if (binding.IsBound) s.PresetHotkeys[presetName] = binding;
+                    else s.PresetHotkeys.Remove(presetName);
+                    _controller.ApplyHotkeys();
+                    RebuildHotkeysPanel();
+                }));
+        }
+
+        // 2. Core Action Hotkeys
+        var actionRows = new (string Label, Func<HotkeyBinding> Getter, Action<HotkeyBinding> Setter)[]
+        {
+            (Loc.T("hk_toggle"), () => s.HotkeyToggleActive, b => s.HotkeyToggleActive = b),
+            (Loc.T("hk_cycle"), () => s.HotkeyCyclePreset, b => s.HotkeyCyclePreset = b),
+            (Loc.T("hk_vib_up"), () => s.HotkeyVibranceUp, b => s.HotkeyVibranceUp = b),
+            (Loc.T("hk_vib_down"), () => s.HotkeyVibranceDown, b => s.HotkeyVibranceDown = b),
+            (Loc.T("hk_reset"), () => s.HotkeyReset, b => s.HotkeyReset = b)
+        };
+
+        foreach (var (label, getter, setter) in actionRows)
+        {
+            HotkeyActionsPanel.Children.Add(CreateHotkeyRow(
+                title: label,
+                subtitle: null,
+                current: getter(),
+                onBound: binding =>
+                {
+                    setter(binding);
+                    _controller.ApplyHotkeys();
+                    RebuildHotkeysPanel();
+                }));
+        }
+    }
+
+    private UIElement CreateHotkeyRow(string title, string? subtitle, HotkeyBinding? current, Action<HotkeyBinding> onBound)
+    {
+        var border = new Border
+        {
+            Background = (System.Windows.Media.Brush)FindResource("BgSurface"),
+            BorderBrush = (System.Windows.Media.Brush)FindResource("BorderSubtle"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(12, 8, 9, 8),
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        left.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 12.2,
+            FontWeight = FontWeights.Medium,
+            Foreground = (System.Windows.Media.Brush)FindResource("TextPrimary")
+        });
+        if (!string.IsNullOrWhiteSpace(subtitle))
+        {
+            left.Children.Add(new TextBlock
+            {
+                Text = subtitle,
+                FontSize = 10.2,
+                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+                Foreground = (System.Windows.Media.Brush)FindResource("TextMuted")
+            });
+        }
+        Grid.SetColumn(left, 0);
+
+        var right = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        bool isBound = current is not null && current.IsBound;
+
+        var keyBtn = new System.Windows.Controls.Button
+        {
+            Style = (Style)FindResource("PillButton"),
+            Content = isBound ? current!.FormatDisplay() : Loc.T("hk_assign"),
+            MinWidth = 104,
+            Padding = new Thickness(11, 5, 11, 5),
+            FontFamily = new System.Windows.Media.FontFamily(isBound ? "Consolas" : "Segoe UI"),
+            FontSize = 11.2
+        };
+        keyBtn.Click += (_, _) =>
+        {
+            CancelHotkeyCapture();
+            _capturingHotkeyCallback = onBound;
+            _capturingButton = keyBtn;
+            keyBtn.Tag = "Active";
+            keyBtn.Content = Loc.T("hk_press_key");
+            Focus();
+        };
+        right.Children.Add(keyBtn);
+
+        if (isBound)
+        {
+            var clearBtn = new System.Windows.Controls.Button
+            {
+                Style = (Style)FindResource("ChromeIconButton"),
+                Content = "✕",
+                Width = 24,
+                Height = 24,
+                FontSize = 10,
+                Margin = new Thickness(4, 0, 0, 0)
+            };
+            clearBtn.Click += (_, _) => onBound(new HotkeyBinding());
+            right.Children.Add(clearBtn);
+        }
+
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        border.Child = grid;
+        return border;
+    }
+
+    private void CancelHotkeyCapture()
+    {
+        if (_capturingButton is not null)
+        {
+            _capturingButton.Tag = null;
+            _capturingButton = null;
+        }
+        _capturingHotkeyCallback = null;
+    }
+
+    private void OnWindowPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (_capturingHotkeyCallback is null) return;
+
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.Escape)
+        {
+            e.Handled = true;
+            CancelHotkeyCapture();
+            RebuildHotkeysPanel();
+            return;
+        }
+
+        // Wait until an actual non-modifier key is pressed
+        if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        uint mods = 0;
+        var kbMods = Keyboard.Modifiers;
+        if ((kbMods & ModifierKeys.Alt) != 0) mods |= DwmAndWindowApi.MOD_ALT;
+        if ((kbMods & ModifierKeys.Control) != 0) mods |= DwmAndWindowApi.MOD_CONTROL;
+        if ((kbMods & ModifierKeys.Shift) != 0) mods |= DwmAndWindowApi.MOD_SHIFT;
+
+        uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+        if (vk != 0)
+        {
+            e.Handled = true;
+            var cb = _capturingHotkeyCallback;
+            CancelHotkeyCapture();
+            cb(new HotkeyBinding { Modifiers = mods, VirtualKey = vk });
+        }
     }
 
     private static void AnimatePanelEntrance(UIElement element)
@@ -967,10 +1181,13 @@ public partial class MainWindow : Window
         s.GlobalHotkeysEnabled = ChkHotkeys.IsChecked == true;
         s.LutGuardEnabled = ChkLutGuard.IsChecked == true;
         s.GameAutoSwitchEnabled = ChkGameAutoSwitch.IsChecked == true;
+        s.OnlyActiveInGames = ChkOnlyInGames.IsChecked == true;
         s.ShowGameOsdToast = ChkGameOsd.IsChecked == true;
 
-        DotGameDetect.Fill = (System.Windows.Media.Brush)FindResource(s.GameAutoSwitchEnabled ? "AccentGreen" : "TextMuted");
+        DotGameDetect.Fill = (System.Windows.Media.Brush)FindResource(
+            (s.GameAutoSwitchEnabled || s.OnlyActiveInGames) ? "AccentGreen" : "TextMuted");
         _controller.ApplySystemSettings();
+        SyncFromController();
     }
 
     private void TrimMemory_Click(object sender, RoutedEventArgs e)

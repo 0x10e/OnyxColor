@@ -52,22 +52,20 @@ Los paneles de control de tarjetas gráficas limitan las funciones a una sola ma
 - **Exposición (`-1.00 – +1.00 EV`), Brillo y Contraste:** Control lineal de exposición, luminosidad y contraste centrado en el punto medio.
 - **Gamma Hardware (`0.40 – 2.80`):** Curva LUT de 16 bits y 256 puntos aplicada al monitor.
 - **Temperatura Kelvin (`2500K – 10000K`), Matiz (Hue), Tinte y Filtro de Luz Azul.**
+- **Aclarado de Zonas Oscuras (Dark Boost / Black Equalizer):** Ilumina sombras (`0–100%`), rango de sombras (`15–75%`) y visibilidad nocturna (`0–100%`) en la LUT de 16 bits sin quemar altas luces.
 
 ### 2. RGB y Curva Tonal (Pestaña `RGB y Curva`)
 - **Realce de Sombras (Black Equalizer):** Ilumina zonas oscuras en la LUT de 16 bits sin quemar las altas luces.
 - **Contraste Curva-S Fílmica, Nivel de Negros y Blancos.**
 - **Gamma, Ganancia y Desplazamiento por canal (R / G / B)** con gráfico en vivo.
 
-### 3. Detección de Juegos en el Panel Derecho (Iconos Reales)
-- **`Escanear`:** Detecta tus juegos instalados de **Steam**, **Epic Games** y **Riot Games** con sus iconos reales de `.exe`, o añade cualquiera con **`+ .exe`** o **`Activos`**.
+### 3. Detección de Juegos en el Panel Derecho (Iconos Reales y Modo Solo en Juego)
+- **`Detectar Juegos`:** Escanea **Steam**, **Epic Games** y **Riot Games** con sus iconos reales de `.exe`, o añade cualquiera con **`+ .exe`** o **`Activos`**.
+- **Activo solo con juego abierto:** Mantiene el escritorio intacto y activa OnyxColor únicamente cuando uno de tus juegos configurados está en primer plano.
 - **Sin perfiles forzados:** Ningún juego se modifica hasta que pulses **`Ajustar`** para crear su perfil propio.
-- **Cambio automático con `0% CPU`:** Usa `SetWinEventHook` para aplicar el perfil al enfocar el juego y restaurar el escritorio al salir con Alt+Tab.
 
-### 4. Atajos Globales en Juego
-- `Ctrl + Alt + V` — Activar / Desactivar
-- `Ctrl + Alt + P` — Cambiar entre perfiles
-- `Ctrl + Alt + ↑ / ↓` — Subir / bajar Digital Vibrance `±15%`
-- `Ctrl + Alt + R` — Restablecer a valores por defecto
+### 4. Atajos Personalizables por Modo de Color (Pestaña `Atajos`)
+- Asigna cualquier tecla o combinación (`Alt+1`, `Alt+2`, `F8`, etc.) a cualquier modo de color (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono` y perfiles propios) para cambiar en vivo dentro del juego.
 
 ---
 
@@ -83,7 +81,8 @@ Los paneles de control de tarjetas gráficas limitan las funciones a una sola ma
     <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Ajustes e Idiomas" /></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Menú Personalizado de Bandeja" width="260" /></td>
+    <td width="50%"><img src="docs/images/screenshot-hotkeys.png" alt="Atajos Personalizables por Modo" /></td>
+    <td width="50%" align="center"><img src="docs/images/screenshot-tray.png" alt="Menú Personalizado de Bandeja" width="250" /></td>
   </tr>
 </table>
 

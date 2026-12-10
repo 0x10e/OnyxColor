@@ -5,7 +5,8 @@ namespace OnyxColor.Engine;
 
 /// <summary>
 /// Generates WDDM-safe 256-entry 16-bit hardware LUT gamma ramps for SetDeviceGammaRamp.
-/// Supports Gamma, per-channel RGB Gamma, FPS Black Equalizer (Shadow Boost), Filmic S-Curve Contrast, Black/White Levels.
+/// Includes dedicated Dark-Area Brightening (Black Equalizer + Shadow Range + Night Visibility),
+/// Gamma, per-channel RGB Gamma, Filmic S-Curve Contrast, and Black/White Levels.
 /// </summary>
 public static class GammaRampBuilder
 {
@@ -17,6 +18,10 @@ public static class GammaRampBuilder
         double gGamma = Math.Clamp(p.Gamma * p.GreenGamma, 0.40, 2.80);
         double bGamma = Math.Clamp(p.Gamma * p.BlueGamma, 0.40, 2.80);
 
+        double darkBoost = Math.Clamp(p.DarkAreaBoost / 100.0, 0.0, 1.0);
+        double darkRange = Math.Clamp(p.DarkAreaRange / 100.0, 0.15, 0.75);
+        double nightVis = Math.Clamp(p.NightVisibility / 100.0, 0.0, 1.0);
+
         double blackLift = Math.Clamp(p.BlackLevel / 100.0, -0.20, 0.20);
         double whiteCeil = Math.Clamp(p.WhiteLevel / 100.0, 0.70, 1.00);
         double shadowBoost = Math.Clamp(p.ShadowBoost / 100.0, -0.30, 0.30);
@@ -25,9 +30,9 @@ public static class GammaRampBuilder
         for (int i = 0; i < 256; i++)
         {
             double x = i / 255.0;
-            ramp.Red[i] = ToUShort(EvaluateChannel(x, rGamma, blackLift, whiteCeil, shadowBoost, sCurve));
-            ramp.Green[i] = ToUShort(EvaluateChannel(x, gGamma, blackLift, whiteCeil, shadowBoost, sCurve));
-            ramp.Blue[i] = ToUShort(EvaluateChannel(x, bGamma, blackLift, whiteCeil, shadowBoost, sCurve));
+            ramp.Red[i] = ToUShort(EvaluateChannel(x, rGamma, blackLift, whiteCeil, shadowBoost, sCurve, darkBoost, darkRange, nightVis));
+            ramp.Green[i] = ToUShort(EvaluateChannel(x, gGamma, blackLift, whiteCeil, shadowBoost, sCurve, darkBoost, darkRange, nightVis));
+            ramp.Blue[i] = ToUShort(EvaluateChannel(x, bGamma, blackLift, whiteCeil, shadowBoost, sCurve, darkBoost, darkRange, nightVis));
         }
 
         EnforceWddmSafety(ref ramp);
@@ -53,43 +58,65 @@ public static class GammaRampBuilder
         return (rArr, gArr, bArr);
     }
 
-    public static double EvaluateChannel(double x, double gamma, double blackLift, double whiteCeil, double shadowBoost, double sCurve = 0.0)
+    public static double EvaluateChannel(
+        double x,
+        double gamma,
+        double blackLift,
+        double whiteCeil,
+        double shadowBoost,
+        double sCurve = 0.0,
+        double darkAreaBoost = 0.0,
+        double darkAreaRange = 0.42,
+        double nightVisibility = 0.0)
     {
-        // Higher gamma value brightens midtones (standard Windows / NVIDIA convention: out = x^(1/gamma))
+        // 1. Hardware Gamma
         double y = x <= 0.0 ? 0.0 : Math.Pow(x, 1.0 / gamma);
 
-        // FPS Black Equalizer / Shadow boost smoothly lifts lower tones while pinning 0 and 1
+        // 2. Dedicated Dark-Area Brightening (Black Equalizer)
+        // Smoothly lifts shadows within [0..darkAreaRange] while keeping highlights (near 1.0) untouched
+        if (darkAreaBoost > 0.0001 && y > 0.0 && y < 1.0)
+        {
+            // Sharp bell concentrated in dark tones controlled by darkAreaRange
+            double falloffPower = Math.Clamp(1.0 / Math.Max(0.18, darkAreaRange), 1.4, 5.5);
+            double weight = Math.Pow(1.0 - y, falloffPower);
+            double lift = darkAreaBoost * 0.34 * Math.Pow(y, 0.55) * weight;
+            y += lift;
+        }
+
+        // 3. Night Visibility (lifts ultra-dark near-black floor cleanly for pitch-black scenes)
+        if (nightVisibility > 0.0001)
+        {
+            double floorLift = nightVisibility * 0.14 * Math.Pow(1.0 - y, 2.2);
+            y += floorLift;
+        }
+
+        // 4. Fine Shadow Curve
         if (Math.Abs(shadowBoost) > 0.0001)
         {
             double inv = 1.0 - y;
             y += shadowBoost * 1.65 * y * inv * inv;
         }
 
-        // Filmic S-Curve micro-contrast: smoothstep blend keeping 0, 0.5, and 1 pinned
+        // 5. Filmic S-Curve micro-contrast
         if (Math.Abs(sCurve) > 0.0001)
         {
             double smooth = y * y * (3.0 - 2.0 * y);
             y += sCurve * 1.15 * (smooth - y);
         }
 
-        // Black level lift & White level ceiling
+        // 6. Black Level & White Level
         y = blackLift + y * (whiteCeil - Math.Max(0.0, blackLift));
         return Math.Clamp(y, 0.0, 1.0);
     }
 
-    private static ushort ToUShort(double normalized)
-    {
-        return (ushort)Math.Clamp((int)Math.Round(normalized * 65535.0), 0, 65535);
-    }
+    private static ushort ToUShort(double normalized) =>
+        (ushort)Math.Clamp((int)Math.Round(normalized * 65535.0), 0, 65535);
 
     private static unsafe void EnforceWddmSafety(ref GammaRamp ramp)
     {
-        fixed (ushort* r = ramp.Red)
-            ClampChannel(r);
-        fixed (ushort* g = ramp.Green)
-            ClampChannel(g);
-        fixed (ushort* b = ramp.Blue)
-            ClampChannel(b);
+        fixed (ushort* r = ramp.Red) ClampChannel(r);
+        fixed (ushort* g = ramp.Green) ClampChannel(g);
+        fixed (ushort* b = ramp.Blue) ClampChannel(b);
     }
 
     private static unsafe void ClampChannel(ushort* channel)

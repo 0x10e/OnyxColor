@@ -15,37 +15,92 @@ public enum ColorFilterMode
     TritanopiaAssist
 }
 
+public sealed class HotkeyBinding
+{
+    public uint Modifiers { get; set; } // Win32 MOD_ALT(1) | MOD_CONTROL(2) | MOD_SHIFT(4)
+    public uint VirtualKey { get; set; } // Win32 VK_* code (0 = unbound)
+
+    [JsonIgnore]
+    public bool IsBound => VirtualKey != 0;
+
+    public string FormatDisplay()
+    {
+        if (!IsBound) return string.Empty;
+        var parts = new List<string>();
+        if ((Modifiers & 0x0002) != 0) parts.Add("Ctrl");
+        if ((Modifiers & 0x0001) != 0) parts.Add("Alt");
+        if ((Modifiers & 0x0004) != 0) parts.Add("Shift");
+        parts.Add(FormatVirtualKey(VirtualKey));
+        return string.Join(" + ", parts);
+    }
+
+    public static string FormatVirtualKey(uint vk)
+    {
+        if (vk is >= 0x30 and <= 0x39) return ((char)vk).ToString();
+        if (vk is >= 0x41 and <= 0x5A) return ((char)vk).ToString();
+        if (vk is >= 0x70 and <= 0x7B) return $"F{vk - 0x6F}";
+        if (vk is >= 0x60 and <= 0x69) return $"Num{vk - 0x60}";
+        return vk switch
+        {
+            0x26 => "↑",
+            0x28 => "↓",
+            0x25 => "←",
+            0x27 => "→",
+            0x20 => "Space",
+            0x2D => "Ins",
+            0x2E => "Del",
+            0x24 => "Home",
+            0x23 => "End",
+            0x21 => "PgUp",
+            0x22 => "PgDn",
+            0xC0 => "~",
+            0xBD => "-",
+            0xBB => "=",
+            0xDB => "[",
+            0xDD => "]",
+            _ => $"Key(0x{vk:X2})"
+        };
+    }
+
+    public HotkeyBinding Clone() => new() { Modifiers = Modifiers, VirtualKey = VirtualKey };
+}
+
 public sealed class ColorProfile
 {
-    // Core NVIDIA-style + Extended Display Controls
-    public double DigitalVibrance { get; set; } = 100.0;   // 0..300% (100 = neutral, 200 = NVIDIA max, 300 = extreme)
-    public double ExposureEv { get; set; } = 0.0;          // -1.0..+1.0 EV photographic exposure multiplier
-    public double Brightness { get; set; } = 0.0;          // -50..+50 (0 = neutral)
-    public double Contrast { get; set; } = 100.0;          // 50..200 (100 = neutral)
-    public double Gamma { get; set; } = 1.0;               // 0.40..2.80 (1.00 = neutral, hardware LUT)
-    public double Hue { get; set; } = 0.0;                 // -180..+180 degrees
-    public double TemperatureKelvin { get; set; } = 6500;  // 2500..10000 K (6500 = neutral D65)
-    public double Tint { get; set; } = 0.0;                // -50..+50 (Green <-> Magenta)
+    // Core Color & Digital Vibrance
+    public double DigitalVibrance { get; set; } = 100.0;   // 0..300% (100 = neutral)
+    public double ExposureEv { get; set; } = 0.0;          // -1.0..+1.0 EV
+    public double Brightness { get; set; } = 0.0;          // -50..+50
+    public double Contrast { get; set; } = 100.0;          // 50..200
+    public double Gamma { get; set; } = 1.0;               // 0.40..2.80 (16-bit hardware LUT)
+    public double Hue { get; set; } = 0.0;                 // -180..+180 deg
+    public double TemperatureKelvin { get; set; } = 6500;  // 2500..10000 K
+    public double Tint { get; set; } = 0.0;                // -50..+50
+
+    // Dedicated Dark-Area Brightening (Hardware 16-bit LUT Shadow Recovery)
+    public double DarkAreaBoost { get; set; } = 0.0;       // 0..100% (Black Equalizer — lifts dark areas while pinning highlights)
+    public double DarkAreaRange { get; set; } = 42.0;      // 15..75% (How far into midtones dark-boost reaches)
+    public double NightVisibility { get; set; } = 0.0;     // 0..100% (Ultra-dark floor clarity lift)
 
     // Per-Channel RGB Gamma (Hardware 1D LUT)
-    public double RedGamma { get; set; } = 1.0;            // 0.40..2.80
-    public double GreenGamma { get; set; } = 1.0;          // 0.40..2.80
-    public double BlueGamma { get; set; } = 1.0;           // 0.40..2.80
+    public double RedGamma { get; set; } = 1.0;
+    public double GreenGamma { get; set; } = 1.0;
+    public double BlueGamma { get; set; } = 1.0;
 
     // Per-Channel RGB Gain & Offset (DWM GPU Matrix)
-    public double RedGain { get; set; } = 100.0;           // 0..200%
-    public double GreenGain { get; set; } = 100.0;         // 0..200%
-    public double BlueGain { get; set; } = 100.0;          // 0..200%
+    public double RedGain { get; set; } = 100.0;
+    public double GreenGain { get; set; } = 100.0;
+    public double BlueGain { get; set; } = 100.0;
 
-    public double RedOffset { get; set; } = 0.0;           // -30..+30%
-    public double GreenOffset { get; set; } = 0.0;         // -30..+30%
-    public double BlueOffset { get; set; } = 0.0;          // -30..+30%
+    public double RedOffset { get; set; } = 0.0;
+    public double GreenOffset { get; set; } = 0.0;
+    public double BlueOffset { get; set; } = 0.0;
 
-    // Tone Curve / Black Equalizer (Hardware 1D LUT)
+    // Tone Curve (Hardware 1D LUT)
     public double BlackLevel { get; set; } = 0.0;          // -20..+20%
     public double WhiteLevel { get; set; } = 100.0;        // 70..100%
-    public double ShadowBoost { get; set; } = 0.0;         // -30..+30 (FPS Black Equalizer)
-    public double SCurveContrast { get; set; } = 0.0;      // -30..+30 (Filmic S-Curve in 16-bit LUT)
+    public double ShadowBoost { get; set; } = 0.0;         // -30..+30 fine shadow curve
+    public double SCurveContrast { get; set; } = 0.0;      // -30..+30 filmic S-curve
 
     // Eye Care & Filters (DWM GPU Matrix)
     public double BlueLightFilter { get; set; } = 0.0;     // 0..100%
@@ -63,6 +118,9 @@ public sealed class ColorProfile
         Hue = 0.0;
         TemperatureKelvin = 6500.0;
         Tint = 0.0;
+        DarkAreaBoost = 0.0;
+        DarkAreaRange = 42.0;
+        NightVisibility = 0.0;
         RedGamma = 1.0;
         GreenGamma = 1.0;
         BlueGamma = 1.0;
@@ -86,6 +144,8 @@ public sealed class ColorProfile
             && Math.Abs(RedGamma - 1.0) < 0.005
             && Math.Abs(GreenGamma - 1.0) < 0.005
             && Math.Abs(BlueGamma - 1.0) < 0.005
+            && Math.Abs(DarkAreaBoost) < 0.05
+            && Math.Abs(NightVisibility) < 0.05
             && Math.Abs(BlackLevel) < 0.05
             && Math.Abs(WhiteLevel - 100.0) < 0.05
             && Math.Abs(ShadowBoost) < 0.05
@@ -97,7 +157,7 @@ public sealed class NamedPreset
 {
     public string Name { get; set; } = string.Empty;
     public string Subtitle { get; set; } = string.Empty;
-    public string Category { get; set; } = "Genel";
+    public string Category { get; set; } = "General";
     public bool IsBuiltIn { get; set; }
     public ColorProfile Profile { get; set; } = new();
 }

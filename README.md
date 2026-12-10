@@ -60,6 +60,9 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 | **Hue Shift** | `-180° – +180°` | Luminance-preserving color wheel rotation. |
 | **Tint (Green / Magenta)** | `-50 – +50` | Green/magenta white-point tint balance. |
 | **Blue Light Filter** | `0% – 100%` | Smooth short-wavelength blue light reduction for late-night comfort. |
+| **Dark-Area Brightening (Black Equalizer)** | `0% – 100%` | Lifts dark shadow regions inside the 16-bit hardware LUT while pinning highlights so dark corners become clear without washing out bright areas. |
+| **Shadow Reach Range** | `15% – 75%` | Controls how far into the midtones dark-area brightening extends. |
+| **Night Visibility Floor Lift** | `0% – 100%` | Gently raises near-black luminance floors for ultra-dark maps and night scenes. |
 
 > **Tip:** Double-click any slider to reset it instantly. Hold **"Hold: Original Screen"** in the right panel for live before/after comparison.
 
@@ -75,8 +78,9 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 ### 3. Always-Visible Right-Panel Game Detection
 
-- **Real Game Icons & Clean Discovery** — Click **`Scan`** in the right panel to discover installed **Steam**, **Epic Games**, and **Riot Games** titles with their real `.exe` icons, or add any app via **`+ .exe`** or **`Running`**.
-- **No Forced Presets** — Detected games stay untouched until you click **`Tune`** on a game to configure its own custom color profile.
+- **Real Game Icons & Clean Discovery** — Click **`Detect Games`** in the right panel to discover installed **Steam**, **Epic Games**, and **Riot Games** titles with their real `.exe` icons, or add any app via **`+ .exe`** or **`Running`**.
+- **Active Only When a Game Is Open** — Enable **`Active only when a game is open`** to keep your normal desktop colors untouched and activate OnyxColor exclusively while one of your configured games is running in the foreground.
+- **No Forced Presets** — Built-in color modes stay clean and neutral (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono`). Detected games remain unconfigured until you click **`Tune`** to create a personal profile for that game.
 - **Zero-CPU Auto-Switch** — Powered by Win32 `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (0% idle CPU). Applies your tuned profile when the game gains focus and restores your desktop profile on Alt+Tab.
 - **Custom Taskbar Tray Menu** — Right-clicking the system tray icon shows your **Auto Game Detection** switch, your configured games with their real icons, quick presets, startup toggle, and exit.
 
@@ -86,15 +90,12 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 - **Physical Monitor Control (DDC/CI)** — Adjusts physical monitor backlight brightness and OSD contrast over the display cable (`dxva2.dll`) on supported monitors.
 - **Color Filters** — Normal, **Enemy Highlight (FPS)**, Monochrome, Invert, Sepia, Protanopia, Deuteranopia, and Tritanopia assists.
 
-### 5. Settings & Global Hotkeys (`Settings` Tab)
+### 5. Customizable Per-Mode Hotkeys & Settings (`Hotkeys` & `Settings` Tabs)
 
+- **Assign Any Key to Any Color Mode** — Open the **`Hotkeys`** tab, click **`Assign`** next to any color mode (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono`, or your custom saved presets), and press any key or combo (e.g. `Alt + 1`, `Alt + 2`, `F8`) to switch modes live in-game.
+- **Customizable Action Shortcuts** — Rebind Toggle Active/Original (`Ctrl + Alt + V`), Cycle Next Mode (`Ctrl + Alt + P`), Digital Vibrance ±15% (`Ctrl + Alt + ↑ / ↓`), and Reset (`Ctrl + Alt + R`) to any keys you prefer.
 - **Language** — Automatic Windows OS language detection + manual switcher across 8 languages.
 - **Startup & Background** — Start with Windows (`HKCU\...\Run` with `--minimized`), keep running in tray on close, restore original GPU colors on exit, in-game OSD pill, and LUT protection.
-- **Global In-Game Hotkeys:**
-  - `Ctrl + Alt + V` — Toggle Active / Bypass
-  - `Ctrl + Alt + P` — Cycle Presets
-  - `Ctrl + Alt + ↑ / ↓` — Adjust Digital Vibrance ±15% (0–300%)
-  - `Ctrl + Alt + R` — Reset to Default
 
 ---
 
@@ -110,7 +111,8 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
     <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Settings & Languages" /><br /><sub><strong>Settings</strong> — 8 languages, Windows startup &amp; hardware diagnostics</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom Taskbar Tray Menu" width="260" /><br /><sub><strong>Custom Obsidian Taskbar Tray Menu</strong> — Game detection toggle, real game icons &amp; quick presets</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-hotkeys.png" alt="Customizable Color Mode Hotkeys" /><br /><sub><strong>Custom Hotkeys</strong> — Bind any key to switch between color modes live</sub></td>
+    <td width="50%" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom Taskbar Tray Menu" width="250" /><br /><sub><strong>Custom Obsidian Taskbar Tray Menu</strong> — Game detection toggle, real game icons &amp; quick presets</sub></td>
   </tr>
 </table>
 

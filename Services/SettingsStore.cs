@@ -30,6 +30,12 @@ public static class SettingsStore
                     loaded.Profile ??= new ColorProfile();
                     loaded.CustomPresets ??= [];
                     loaded.GameRules ??= [];
+                    loaded.PresetHotkeys ??= new Dictionary<string, HotkeyBinding>(StringComparer.OrdinalIgnoreCase);
+                    loaded.HotkeyToggleActive ??= new HotkeyBinding { Modifiers = 3, VirtualKey = 0x56 };
+                    loaded.HotkeyCyclePreset ??= new HotkeyBinding { Modifiers = 3, VirtualKey = 0x50 };
+                    loaded.HotkeyVibranceUp ??= new HotkeyBinding { Modifiers = 3, VirtualKey = 0x26 };
+                    loaded.HotkeyVibranceDown ??= new HotkeyBinding { Modifiers = 3, VirtualKey = 0x28 };
+                    loaded.HotkeyReset ??= new HotkeyBinding { Modifiers = 3, VirtualKey = 0x52 };
                     return loaded;
                 }
             }

@@ -53,6 +53,7 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Parlaklık & Kontrast:** Dengeli parlaklık ve orta nokta eksenli kontrast kontrolü.
 - **Donanım Gama (`0.40 – 2.80`):** Monitör donanımına 256 noktalı 16-bit LUT eğrisi yazar.
 - **Renk Sıcaklığı (`2500K – 10000K`), Hue, Tint & Mavi Işık Filtresi:** Tam beyaz dengesi ve gece konforu.
+- **Karanlık Alan Aydınlatma (Dark Boost / Black Equalizer):** Karanlık alanları (`%0–100`), gölge etki aralığını (`%15–75`) ve gece görüşü taban desteğini (`%0–100`) 16-bit LUT içinde parlamaları patlatmadan aydınlatır.
 
 > **İpucu:** Herhangi bir kaydırıcıya **çift tıklayarak** tek tıkla sıfırlayabilir, sağ paneldeki **"Basılı Tut: Orijinal Ekran"** tuşu ile anlık farkı görebilirsiniz.
 
@@ -61,17 +62,14 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Sinematik S-Eğrisi Kontrastı, Siyah/Beyaz Seviyesi:** Kırpma olmadan derin kontrast.
 - **Kanal Bazlı R / G / B Gama, Kazanç ve Ofset:** Kırmızı, Yeşil ve Mavi kanalların bağımsız kalibrasyonu.
 
-### 3. Sağ Panel Oyun Tespiti (Gerçek Oyun İkonları)
-- **`Tara`:** Bilgisayarınızdaki **Steam**, **Epic Games** ve **Riot Games** oyunlarını gerçek `.exe` ikonlarıyla listeler. Ayrıca **`+ .exe`** veya **`Açık`** tuşuyla istediğiniz uygulamayı ekleyebilirsiniz.
+### 3. Sağ Panel Oyun Tespiti (Gerçek Oyun İkonları & Sadece Oyun Açıkken Modu)
+- **`Oyunları Tespit Et`:** Bilgisayarınızdaki **Steam**, **Epic Games** ve **Riot Games** oyunlarını gerçek `.exe` ikonlarıyla listeler. Ayrıca **`+ .exe`** veya **`Açık`** tuşuyla istediğiniz uygulamayı ekleyebilirsiniz.
+- **Sadece Oyun Açıkken Aktif Et:** Açık olduğunda masaüstünde orijinal Windows/GPU renkleri korunur; yalnızca ayarladığınız oyun açıldığında renk profili otomatik devreye girer.
 - **Zorla Otomatik Ayar Dayatmaz:** Hiçbir oyuna siz istemeden ayar atanmaz. İstediğiniz oyunun yanındaki **`Ayarla`** butonuna basarak o oyuna özel profilinizi oluşturabilirsiniz.
-- **`%0 CPU` Otomatik Geçiş:** Win32 `SetWinEventHook` ile oyun öne geldiğinde özel ayarınızı uygular, Alt+Tab yapınca masaüstüne döner.
-- **Özel Görev Çubuğu Sağ Tık Menüsü:** Oyun tespiti anahtarı, ayarlı oyunlarınız (gerçek ikonlarıyla), hızlı profiller ve Windows ile başlatma tek tıkla elinizin altında.
 
-### 4. Global Oyun İçi Kısayollar
-- `Ctrl + Alt + V` — Aktif / Orijinal Ekran geçişi
-- `Ctrl + Alt + P` — Profiller arası geçiş
-- `Ctrl + Alt + ↑ / ↓` — Oyun içinde anlık Digital Vibrance `±15%`
-- `Ctrl + Alt + R` — Varsayılana sıfırla
+### 4. Özelleştirilebilir Renk Modu Kısayolları (`Kısayollar` Sekmesi)
+- Her renk moduna (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono` ve tüm özel profilleriniz) **istediğiniz tuş veya kombinasyonu** (örn. `Alt+1`, `Alt+2`, `F8`) atayıp oyun içinde tek tuşla geçiş yapabilirsiniz.
+- Genel aksiyon kısayolları (`Aktif/Orijinal`, `Sonraki Mod`, `Vibrance ±15%`, `Sıfırla`) da tamamen özelleştirilebilir.
 
 ---
 
@@ -87,7 +85,8 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
     <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Ayarlar ve Diller" /></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Özel Görev Çubuğu Menüsü" width="260" /></td>
+    <td width="50%"><img src="docs/images/screenshot-hotkeys.png" alt="Özelleştirilebilir Renk Modu Kısayolları" /></td>
+    <td width="50%" align="center"><img src="docs/images/screenshot-tray.png" alt="Özel Görev Çubuğu Menüsü" width="250" /></td>
   </tr>
 </table>
 

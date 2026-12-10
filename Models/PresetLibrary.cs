@@ -2,6 +2,9 @@ namespace OnyxColor.Models;
 
 public static class PresetLibrary
 {
+    /// <summary>
+    /// Neutral, universal color modes — never hardcodes vendor or specific game names.
+    /// </summary>
     public static List<NamedPreset> GetBuiltInPresets() =>
     [
         new NamedPreset
@@ -14,63 +17,46 @@ public static class PresetLibrary
         },
         new NamedPreset
         {
-            Name = "CS2 / Valorant",
-            Subtitle = "220% Vibrance + Black Equalizer",
-            Category = "Gaming",
+            Name = "Vivid",
+            Subtitle = "175% Vibrance · Crisp contrast",
+            Category = "Color",
             IsBuiltIn = true,
             Profile = new ColorProfile
             {
-                DigitalVibrance = 220,
-                Contrast = 112,
-                Brightness = 3,
-                Gamma = 1.14,
-                ShadowBoost = 22,
+                DigitalVibrance = 175,
+                Contrast = 108,
+                Gamma = 1.05,
+                DarkAreaBoost = 15
+            }
+        },
+        new NamedPreset
+        {
+            Name = "Ultra Vivid",
+            Subtitle = "260% Vibrance · High punch",
+            Category = "Color",
+            IsBuiltIn = true,
+            Profile = new ColorProfile
+            {
+                DigitalVibrance = 260,
+                Contrast = 110,
+                Gamma = 1.08,
+                DarkAreaBoost = 25,
                 SCurveContrast = 8
             }
         },
         new NamedPreset
         {
-            Name = "PUBG / Tarkov",
-            Subtitle = "Shadow clarity & enemy visibility",
-            Category = "Gaming",
+            Name = "Dark Boost",
+            Subtitle = "Shadow & night visibility lift",
+            Category = "Visibility",
             IsBuiltIn = true,
             Profile = new ColorProfile
             {
-                DigitalVibrance = 175,
-                ExposureEv = 0.12,
-                Contrast = 108,
-                Gamma = 1.22,
-                ShadowBoost = 28,
-                BlackLevel = 4
-            }
-        },
-        new NamedPreset
-        {
-            Name = "Apex / CoD",
-            Subtitle = "200% Vibrance + crisp contrast",
-            Category = "Gaming",
-            IsBuiltIn = true,
-            Profile = new ColorProfile
-            {
-                DigitalVibrance = 200,
-                Contrast = 110,
-                Gamma = 1.08,
-                ShadowBoost = 16,
-                SCurveContrast = 10
-            }
-        },
-        new NamedPreset
-        {
-            Name = "Ultra 300%",
-            Subtitle = "Maximum saturation mode",
-            Category = "Gaming",
-            IsBuiltIn = true,
-            Profile = new ColorProfile
-            {
-                DigitalVibrance = 300,
-                Contrast = 108,
-                Gamma = 1.04,
-                ShadowBoost = 10
+                DigitalVibrance = 145,
+                Gamma = 1.15,
+                DarkAreaBoost = 65,
+                DarkAreaRange = 50,
+                NightVisibility = 35
             }
         },
         new NamedPreset
@@ -82,7 +68,7 @@ public static class PresetLibrary
             Profile = new ColorProfile
             {
                 DigitalVibrance = 118,
-                Contrast = 110,
+                Contrast = 108,
                 Brightness = -2,
                 Gamma = 0.94,
                 SCurveContrast = 14,
@@ -91,8 +77,8 @@ public static class PresetLibrary
         },
         new NamedPreset
         {
-            Name = "Night",
-            Subtitle = "Warm blue-light comfort",
+            Name = "Night Comfort",
+            Subtitle = "Warm blue-light shield",
             Category = "Comfort",
             IsBuiltIn = true,
             Profile = new ColorProfile
@@ -102,22 +88,6 @@ public static class PresetLibrary
                 Contrast = 96,
                 TemperatureKelvin = 3900,
                 BlueLightFilter = 35
-            }
-        },
-        new NamedPreset
-        {
-            Name = "OLED",
-            Subtitle = "Low eye-strain dark read",
-            Category = "Comfort",
-            IsBuiltIn = true,
-            Profile = new ColorProfile
-            {
-                DigitalVibrance = 85,
-                Brightness = -10,
-                Contrast = 92,
-                Gamma = 0.95,
-                TemperatureKelvin = 4800,
-                BlueLightFilter = 20
             }
         },
         new NamedPreset
