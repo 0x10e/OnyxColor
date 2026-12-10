@@ -1,0 +1,247 @@
+using Microsoft.Win32;
+using OnyxColor.Models;
+using OnyxColor.Native;
+
+namespace OnyxColor.Engine;
+
+public sealed record EngineStatus(
+    bool MagnificationReady,
+    bool HardwareLutApplied,
+    bool DwmMatrixApplied,
+    GpuAdapterInfo PrimaryGpu,
+    IReadOnlyList<DisplayInfo> Displays
+);
+
+/// <summary>
+/// Coordinates DWM 5x5 GPU color matrix, per-monitor 16-bit hardware LUT, and DDC/CI.
+/// While active, completely overrides GPU driver LUT/matrix curves; on bypass or exit,
+/// faithfully restores the exact pre-launch GPU driver LUT and DWM matrix.
+/// </summary>
+public sealed class ColorEngine : IDisposable
+{
+    private readonly Action<Action> _invokeOnUi;
+    private readonly Dictionary<string, GammaRamp> _originalRamps = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _sync = new();
+    private List<DisplayInfo> _displays = [];
+    private GpuAdapterInfo _primaryGpu;
+    private MagColorEffect _originalMagEffect = MagColorEffect.Identity();
+    private bool _hasOriginalMagEffect;
+    private bool _magInitialized;
+    private bool _disposed;
+
+    private ColorProfile _lastProfile = new();
+    private bool _isEnabled = true;
+    private bool _isComparingOriginal;
+    private string? _targetDisplayDevice;
+
+    public event Action? DisplaysChanged;
+
+    public bool MagnificationReady => _magInitialized;
+    public bool LastMatrixApplied { get; private set; }
+    public bool LastLutApplied { get; private set; }
+    public GpuAdapterInfo PrimaryGpu => _primaryGpu;
+    public IReadOnlyList<DisplayInfo> Displays => _displays;
+
+    public ColorEngine(Action<Action>? invokeOnUi = null)
+    {
+        _invokeOnUi = invokeOnUi ?? (action => action());
+        _primaryGpu = DxgiApi.GetPrimaryGpu();
+        RefreshDisplays(captureOriginalRamps: true);
+
+        try
+        {
+            _magInitialized = MagnificationApi.MagInitialize();
+            if (_magInitialized)
+            {
+                _hasOriginalMagEffect = MagnificationApi.MagGetFullscreenColorEffect(out _originalMagEffect);
+            }
+        }
+        catch
+        {
+            _magInitialized = false;
+        }
+
+        SystemEvents.DisplaySettingsChanged += OnSystemDisplayChanged;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+    }
+
+    public EngineStatus GetStatus() => new(
+        _magInitialized,
+        LastLutApplied,
+        LastMatrixApplied,
+        _primaryGpu,
+        _displays
+    );
+
+    public void RefreshDisplays(bool captureOriginalRamps = false)
+    {
+        lock (_sync)
+        {
+            _displays = DisplayDiscoveryApi.EnumerateDisplays();
+            if (captureOriginalRamps)
+            {
+                foreach (var d in _displays)
+                {
+                    if (!_originalRamps.ContainsKey(d.DeviceName) && GammaRampApi.TryGetGammaRamp(d.DeviceName, out var ramp))
+                    {
+                        _originalRamps[d.DeviceName] = ramp;
+                    }
+                }
+            }
+        }
+    }
+
+    public void Apply(ColorProfile profile, bool enabled, string? targetDisplayDevice = null, bool comparingOriginal = false)
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+
+            _lastProfile = profile.Clone();
+            _isEnabled = enabled;
+            _targetDisplayDevice = targetDisplayDevice;
+            _isComparingOriginal = comparingOriginal;
+
+            bool shouldApply = enabled && !comparingOriginal;
+
+            // 1. DWM 5x5 Color Matrix (NVIDIA / AMD / Intel via Magnification.dll)
+            if (_magInitialized)
+            {
+                var matrix = shouldApply
+                    ? ColorMatrixBuilder.Build(profile)
+                    : (_hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity());
+                LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
+            }
+            else
+            {
+                LastMatrixApplied = false;
+            }
+
+            // 2. Per-Monitor 16-bit Hardware Gamma LUT (gdi32.dll SetDeviceGammaRamp)
+            // While active, ALWAYS enforces OnyxColor's own LUT (even at gamma 1.0 -> pure linear)
+            // so pre-existing GPU control panel curves are cleanly overridden.
+            // On bypass or exit, restores the exact captured pre-launch GPU driver LUT.
+            bool anyLutOk = false;
+            GammaRamp? activeRamp = shouldApply ? GammaRampBuilder.Build(profile) : null;
+
+            foreach (var display in _displays)
+            {
+                bool isSelected = string.IsNullOrEmpty(targetDisplayDevice)
+                    || string.Equals(display.DeviceName, targetDisplayDevice, StringComparison.OrdinalIgnoreCase);
+
+                if (shouldApply && isSelected && activeRamp.HasValue)
+                {
+                    if (GammaRampApi.TrySetGammaRamp(display.DeviceName, activeRamp.Value))
+                        anyLutOk = true;
+                }
+                else
+                {
+                    var restore = _originalRamps.TryGetValue(display.DeviceName, out var orig)
+                        ? orig
+                        : GammaRamp.Identity();
+                    if (GammaRampApi.TrySetGammaRamp(display.DeviceName, restore))
+                        anyLutOk = true;
+                }
+            }
+
+            LastLutApplied = anyLutOk;
+        }
+    }
+
+    public void ReapplyCurrent()
+    {
+        Apply(_lastProfile, _isEnabled, _targetDisplayDevice, _isComparingOriginal);
+    }
+
+    public void RestoreSystemDefaults()
+    {
+        lock (_sync)
+        {
+            if (_magInitialized)
+            {
+                var restoreMat = _hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity();
+                MagnificationApi.MagSetFullscreenColorEffect(ref restoreMat);
+            }
+
+            foreach (var display in _displays)
+            {
+                var restore = _originalRamps.TryGetValue(display.DeviceName, out var orig)
+                    ? orig
+                    : GammaRamp.Identity();
+                GammaRampApi.TrySetGammaRamp(display.DeviceName, restore);
+            }
+        }
+    }
+
+    public DdcCiCapabilities QueryMonitorDdcCi(DisplayInfo display) =>
+        DdcCiApi.QueryCapabilities(display.HMonitor);
+
+    public bool SetMonitorHardwareBrightness(DisplayInfo display, uint value) =>
+        DdcCiApi.TrySetBrightness(display.HMonitor, value);
+
+    public bool SetMonitorHardwareContrast(DisplayInfo display, uint value) =>
+        DdcCiApi.TrySetContrast(display.HMonitor, value);
+
+    private void OnSystemDisplayChanged(object? sender, EventArgs e)
+    {
+        _invokeOnUi(() =>
+        {
+            if (_disposed) return;
+            RefreshDisplays(captureOriginalRamps: true);
+            ReapplyCurrent();
+            DisplaysChanged?.Invoke();
+        });
+    }
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            _ = Task.Delay(1200).ContinueWith(_ =>
+            {
+                _invokeOnUi(() =>
+                {
+                    if (_disposed) return;
+                    try { ReapplyCurrent(); } catch { }
+                });
+            });
+        }
+    }
+
+    public void Dispose() => Dispose(restoreDefaults: true);
+
+    public void Dispose(bool restoreDefaults)
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+
+            SystemEvents.DisplaySettingsChanged -= OnSystemDisplayChanged;
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+
+            if (restoreDefaults)
+            {
+                if (_magInitialized)
+                {
+                    var restoreMat = _hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity();
+                    MagnificationApi.MagSetFullscreenColorEffect(ref restoreMat);
+                }
+
+                foreach (var display in _displays)
+                {
+                    var restore = _originalRamps.TryGetValue(display.DeviceName, out var orig)
+                        ? orig
+                        : GammaRamp.Identity();
+                    GammaRampApi.TrySetGammaRamp(display.DeviceName, restore);
+                }
+            }
+
+            if (_magInitialized)
+            {
+                try { MagnificationApi.MagUninitialize(); } catch { }
+                _magInitialized = false;
+            }
+        }
+    }
+}
