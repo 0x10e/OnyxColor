@@ -13,7 +13,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>OnyxColor</AssemblyName>
     <RootNamespace>OnyxColor</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.5.1</Version>
     <Product>OnyxColor</Product>
     <Description>Universal display color calibration engine for Windows</Description>
     <PublishSingleFile>false</PublishSingleFile>

@@ -461,59 +461,31 @@ public sealed class AppController : IDisposable
     {
         if (!Settings.MonitorHardwareBackups.TryGetValue(display.DeviceName, out var existing))
         {
-            existing = BuildMonitorBackup(display, caps);
-            Settings.MonitorHardwareBackups[display.DeviceName] = existing;
-            SettingsStore.Save(Settings);
-        }
-        else if (existing.VcpValues.Count == 0 && caps.Features.Count > 0)
-        {
-            // Upgrade older backup with newly discovered VCP registers (never overwrite Brightness/Contrast)
-            foreach (var f in caps.Features)
+            existing = new MonitorHardwareBackup
             {
-                string hex = f.Code.ToString("X2");
-                if (!existing.VcpValues.ContainsKey(hex))
-                    existing.VcpValues[hex] = f.Code == DdcCiApi.VCP_BRIGHTNESS ? existing.Brightness
-                        : f.Code == DdcCiApi.VCP_CONTRAST ? existing.Contrast
-                        : f.CurrentValue;
-            }
+                DisplayName = display.FriendlyName,
+                Brightness = caps.BrightnessCurrent,
+                Contrast = caps.ContrastCurrent,
+                CapturedUtc = DateTime.UtcNow
+            };
+            Settings.MonitorHardwareBackups[display.DeviceName] = existing;
             SettingsStore.Save(Settings);
         }
         return existing;
     }
 
-    public MonitorHardwareBackup SaveMonitorBackup(DisplayInfo display, IReadOnlyDictionary<byte, uint> liveVcp)
+    public MonitorHardwareBackup SaveMonitorBackup(DisplayInfo display, uint brightness, uint contrast)
     {
-        var map = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (code, val) in liveVcp)
-            map[code.ToString("X2")] = val;
-
         var backup = new MonitorHardwareBackup
         {
             DisplayName = display.FriendlyName,
-            Brightness = liveVcp.TryGetValue(DdcCiApi.VCP_BRIGHTNESS, out uint b) ? b : 50,
-            Contrast = liveVcp.TryGetValue(DdcCiApi.VCP_CONTRAST, out uint c) ? c : 50,
-            VcpValues = map,
+            Brightness = brightness,
+            Contrast = contrast,
             CapturedUtc = DateTime.UtcNow
         };
         Settings.MonitorHardwareBackups[display.DeviceName] = backup;
         SettingsStore.Save(Settings);
         return backup;
-    }
-
-    private static MonitorHardwareBackup BuildMonitorBackup(DisplayInfo display, DdcCiCapabilities caps)
-    {
-        var map = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
-        foreach (var f in caps.Features)
-            map[f.Code.ToString("X2")] = f.CurrentValue;
-
-        return new MonitorHardwareBackup
-        {
-            DisplayName = display.FriendlyName,
-            Brightness = caps.BrightnessCurrent,
-            Contrast = caps.ContrastCurrent,
-            VcpValues = map,
-            CapturedUtc = DateTime.UtcNow
-        };
     }
 
     public MonitorHardwareBackup? GetMonitorBackup(DisplayInfo display) =>

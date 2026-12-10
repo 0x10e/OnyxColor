@@ -69,9 +69,9 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Sadece Oyun Açıkken Aktif Et:** Masaüstünde orijinal Windows/GPU renklerini korur; yalnızca ayarladığınız oyun açıldığında renk profili otomatik devreye girer.
 - **Zorla Otomatik Ayar Dayatmaz:** Hiçbir oyuna siz istemeden ayar atanmaz. İstediğiniz oyunun yanındaki **`Ayarla`** butonuna basarak o oyuna özel profilinizi oluşturabilirsiniz.
 
-### 4. Kapsamlı Fiziksel Monitör Kontrolü (MCCS DDC/CI) & Yedekleme (`Ekran` Sekmesi)
-- **Otomatik Monitör Keşfi:** Bağlı monitörünüzün desteklediği tüm donanım VCP ayarlarını (Arka Işık, Kontrast, Donanım RGB Kazanç ve Siyah Seviyesi, Keskinlik, Doygunluk, Hoparlör Sesi, Renk Sıcaklığı Modu, Görüntü Modu, Giriş Kaynağı) otomatik algılar.
-- **Otomatik Kalıcı Yedekleme & Onaylı Kayıt:** Monitörün orijinal donanım ayarları ilk taramada `%LOCALAPPDATA%\OnyxColor\monitor-backups.json` içine yedeklenir. Sürgüleri değiştirdiğinizde değişiklikler önce sıraya alınır; **`Kaydet ve Uygula`** dediğinizde monitöre temiz şekilde yazılır, **`Yedeğe Geri Al`** ile istediğiniz an eski monitör ayarlarınıza dönersiniz.
+### 4. Fiziksel Monitör Parlaklık & Kontrast (DDC/CI), Yedekleme & Sıfırlama (`Ekran` Sekmesi)
+- **Sade ve Güvenli Donanım Kontrolü:** Seçili monitörün yalnızca fiziksel **Arka Işık Parlaklığı** ve **Donanım Kontrastı** ayarlarını kontrol eder; panelin renk sıcaklığı/RGB firmware kayıtlarına dokunmadığı için monitör renklerini asla bozmaz.
+- **Otomatik Kalıcı Yedekleme, Onaylı Kayıt & Fabrika Sıfırlama:** Monitörün orijinal parlaklık ve kontrastı `%LOCALAPPDATA%\OnyxColor\monitor-backups.json` içine yedeklenir. Sürgüleri değiştirdiğinizde değişiklikler önce sıraya alınır; **`Kaydet ve Uygula`** ile monitöre tek seferde yazılır, **`Yedeğe Geri Al`** ile yedeğe dönersiniz veya **`Fabrika Sıfırla`** ile monitör görüntü/renk varsayılanlarını sıfırlarsınız.
 - **Renk Filtreleri:** `Normal`, `Düşman Vurgulama (FPS)`, `Monokrom`, `Ters Çevir`, `Sepya`, `Protanopi`, `Deuteranopi`, `Tritanopi` modları anında çalışır.
 
 ### 5. Kaydettiğiniz Profillere Özel Tuş Atama (`Kısayollar` Sekmesi)

@@ -67,9 +67,9 @@ Los paneles de control de tarjetas gráficas limitan las funciones a una sola ma
 - **Activo solo con juego abierto:** Mantiene el escritorio intacto y activa OnyxColor únicamente cuando uno de tus juegos configurados está en primer plano.
 - **Sin perfiles forzados:** Ningún juego se modifica hasta que pulses **`Ajustar`** para crear su perfil propio.
 
-### 4. Control Físico Completo del Monitor (MCCS DDC/CI) y Copias de Seguridad
-- Detecta automáticamente todos los registros VCP compatibles (Brillo, Contraste, Ganancia/Nivel de Negros RGB, Nitidez, Volumen, Perfil de Color, Modo de Imagen y Entrada).
-- Guarda automáticamente una copia de seguridad permanente en `%LOCALAPPDATA%\OnyxColor\monitor-backups.json`, prepara cambios antes de aplicar (**`Guardar y Aplicar`**) y permite restaurar (**`Restaurar Copia`**) en cualquier momento.
+### 4. Control Físico de Brillo y Contraste (DDC/CI), Copia y Restablecimiento
+- Controla de forma limpia y segura únicamente el **Brillo de Retroiluminación** y el **Contraste de Hardware** del monitor seleccionado, sin alterar los registros internos de color del panel.
+- Guarda automáticamente una copia permanente en `%LOCALAPPDATA%\OnyxColor\monitor-backups.json`, prepara los cambios hasta pulsar **`Guardar y Aplicar`**, y ofrece **`Restaurar Copia`** y **`Restablecer Fábrica`**.
 
 ### 5. Atajos Personalizables, Almacenamiento Local y Actualizaciones desde GitHub
 - Guarda tus propios perfiles con **`+ Guardar`** y asígnales cualquier tecla o combinación (`Alt+1`, `Alt+2`, `F8`, etc.) para cambiar en vivo dentro del juego.

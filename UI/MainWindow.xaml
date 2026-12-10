@@ -413,7 +413,6 @@
                                     <StackPanel x:Name="DdcSlidersPanel" IsEnabled="False" Opacity="0.45">
                                         <controls:ColorSliderRow x:Name="SliderDdcBrightness" Minimum="0" Maximum="100" DefaultValue="50" TickStep="1"/>
                                         <controls:ColorSliderRow x:Name="SliderDdcContrast" Minimum="0" Maximum="100" DefaultValue="50" TickStep="1"/>
-                                        <StackPanel x:Name="DdcDynamicFeaturesPanel" Margin="0,2,0,2"/>
 
                                         <!-- Staged Changes Bar (writes to monitor only when user clicks Save & Apply) -->
                                         <Border x:Name="DdcStagedBar" Visibility="Collapsed"
@@ -422,29 +421,26 @@
                                             <TextBlock x:Name="DdcStagedText" FontSize="11" Foreground="#9EE5C0" TextWrapping="Wrap"/>
                                         </Border>
 
-                                        <Grid Margin="0,4,0,0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <WrapPanel Grid.Column="0" VerticalAlignment="Center">
-                                                <Button x:Name="BtnDdcSaveApply" Style="{StaticResource PillButton}" Tag="Active"
-                                                        Padding="12,5" FontSize="11.5" Margin="0,0,6,4" IsEnabled="False"
-                                                        Click="DdcSaveApply_Click"/>
-                                                <Button x:Name="BtnDdcCancel" Style="{StaticResource PillButton}"
-                                                        Padding="10,5" FontSize="11.5" Margin="0,0,6,4" Visibility="Collapsed"
-                                                        Click="DdcCancel_Click"/>
-                                                <Button x:Name="BtnDdcBackup" Style="{StaticResource PillButton}"
-                                                        Padding="10,5" FontSize="11.5" Margin="0,0,6,4"
-                                                        Click="DdcSaveBackup_Click"/>
-                                                <Button x:Name="BtnDdcRestore" Style="{StaticResource PillButton}"
-                                                        Padding="10,5" FontSize="11.5" Margin="0,0,0,4"
-                                                        Click="DdcRestoreBackup_Click"/>
-                                            </WrapPanel>
-                                        </Grid>
+                                        <WrapPanel Margin="0,4,0,0">
+                                            <Button x:Name="BtnDdcSaveApply" Style="{StaticResource PillButton}" Tag="Active"
+                                                    Padding="12,5" FontSize="11.5" Margin="0,0,6,6" IsEnabled="False"
+                                                    Click="DdcSaveApply_Click"/>
+                                            <Button x:Name="BtnDdcCancel" Style="{StaticResource PillButton}"
+                                                    Padding="10,5" FontSize="11.5" Margin="0,0,6,6" Visibility="Collapsed"
+                                                    Click="DdcCancel_Click"/>
+                                            <Button x:Name="BtnDdcBackup" Style="{StaticResource PillButton}"
+                                                    Padding="10,5" FontSize="11.5" Margin="0,0,6,6"
+                                                    Click="DdcSaveBackup_Click"/>
+                                            <Button x:Name="BtnDdcRestore" Style="{StaticResource PillButton}"
+                                                    Padding="10,5" FontSize="11.5" Margin="0,0,6,6"
+                                                    Click="DdcRestoreBackup_Click"/>
+                                            <Button x:Name="BtnDdcFactoryReset" Style="{StaticResource PillButton}"
+                                                    Padding="10,5" FontSize="11.5" Margin="0,0,0,6"
+                                                    Click="DdcFactoryReset_Click"/>
+                                        </WrapPanel>
 
                                         <TextBlock x:Name="DdcBackupInfoText" FontSize="10.5" FontFamily="Consolas"
-                                                   Foreground="{StaticResource TextMuted}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                                   Foreground="{StaticResource TextMuted}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>

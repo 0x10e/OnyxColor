@@ -247,8 +247,8 @@ public sealed class ColorEngine : IDisposable
     public (bool BrightnessOk, bool ContrastOk) ApplyMonitorHardwareSettings(DisplayInfo display, uint? brightness, uint? contrast) =>
         DdcCiApi.TryApplySettings(display.HMonitor, brightness, contrast);
 
-    public int ApplyMonitorVcpBatch(DisplayInfo display, IReadOnlyDictionary<byte, uint> changes) =>
-        DdcCiApi.TryApplyVcpBatch(display.HMonitor, changes);
+    public bool ResetMonitorFactoryPicture(DisplayInfo display) =>
+        DdcCiApi.TryResetMonitorFactoryPicture(display.HMonitor);
 
     private void OnSystemDisplayChanged(object? sender, EventArgs e)
     {

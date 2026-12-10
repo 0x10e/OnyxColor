@@ -84,11 +84,11 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 - **Zero-CPU Auto-Switch** — Powered by Win32 `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (0% idle CPU). Applies your tuned profile when the game gains focus and restores your desktop profile on Alt+Tab.
 - **Custom Taskbar Tray Menu** — Right-clicking the system tray icon shows your **Auto Game Detection** switch, your configured games with their real icons, quick presets, startup toggle, and exit.
 
-### 4. Multi-Monitor, Comprehensive DDC/CI & Filters (`Display & Filters` Tab)
+### 4. Multi-Monitor, Safe DDC/CI & Filters (`Display & Filters` Tab)
 
-- **Target Monitor Selection** — Choose all monitors in sync or target an individual monitor for 16-bit LUT and DDC/CI hardware control.
-- **Comprehensive Physical Monitor Control (MCCS DDC/CI)** — Automatically probes your connected display's MCCS capabilities and exposes every hardware control your panel supports: Backlight Brightness, Hardware Contrast, Hardware RGB Gain, Hardware RGB Black Level, Sharpness, Saturation, Speaker Volume, Color Temperature Preset, Picture Mode, and Input Source.
-- **Automatic Hardware Backup & Staged Save/Restore** — OnyxColor automatically snapshots your monitor's original hardware VCP values to `%LOCALAPPDATA%\OnyxColor\monitor-backups.json`. Adjusting sliders stages your changes without spamming the monitor bus; click **`Save & Apply`** to commit cleanly, **`Save Backup`** to snapshot a new baseline, or **`Restore Backup`** at any time to revert your monitor to its saved hardware state.
+- **Target Monitor Selection** — Choose all monitors in sync for 16-bit LUT, or target a specific physical monitor for DDC/CI hardware control.
+- **Physical Monitor Control (DDC/CI — Brightness & Contrast)** — Cleanly controls physical backlight brightness and hardware contrast over the display cable (`dxva2.dll`) on the selected monitor without ever touching risky panel color firmware registers.
+- **Automatic Hardware Backup, Staged Save & Factory Reset** — Automatically backs up your monitor's original brightness and contrast to `%LOCALAPPDATA%\OnyxColor\monitor-backups.json`. Moving sliders stages edits without spamming the monitor bus; click **`Save & Apply`** to commit, **`Restore Backup`** to revert, or **`Factory Reset`** to restore physical monitor picture/color defaults.
 - **Color Filters** — Normal, **Enemy Highlight (FPS)**, Monochrome, Invert, Sepia, Protanopia, Deuteranopia, and Tritanopia assists — all work immediately on screen even when `Active only when a game is open` is enabled.
 
 ### 5. Organized Local Storage (`%LOCALAPPDATA%\OnyxColor`)

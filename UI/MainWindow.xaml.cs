@@ -22,16 +22,16 @@ public partial class MainWindow : Window
     private bool _isComparing;
     private bool _closingForTray;
     private bool _ddcBusy;
+    private int _ddcQueryGeneration;
     private uint _liveDdcBrightness = 50;
     private uint _liveDdcContrast = 50;
     private uint _stagedDdcBrightness = 50;
     private uint _stagedDdcContrast = 50;
     private bool _ddcSupportsBrightness;
     private bool _ddcSupportsContrast;
-    private readonly Dictionary<byte, uint> _liveDdcVcp = new();
-    private readonly Dictionary<byte, uint> _stagedDdcVcp = new();
-    private readonly Dictionary<byte, DdcVcpFeature> _ddcFeatureMeta = new();
-    private List<DisplayInfo> _ddcTargets = [];
+    private DisplayInfo? _ddcActiveDisplay;
+
+    public string? ShowcaseGpuBadgeOverride { get; set; }
 
     private Action<HotkeyBinding>? _capturingHotkeyCallback;
     private System.Windows.Controls.Button? _capturingButton;
@@ -196,6 +196,7 @@ public partial class MainWindow : Window
             BtnDdcCancel.Content = Loc.T("ddc_cancel");
             BtnDdcBackup.Content = Loc.T("ddc_backup_now");
             BtnDdcRestore.Content = Loc.T("ddc_restore_backup");
+            BtnDdcFactoryReset.Content = Loc.T("ddc_factory_reset");
             LblSecFilters.Text = Loc.T("sec_filters");
             BuildFilterModeButtons();
             UpdateDdcStagedUi();
@@ -349,14 +350,12 @@ public partial class MainWindow : Window
         {
             if (_suppressUiEvents) return;
             _stagedDdcBrightness = (uint)Math.Round(v);
-            _stagedDdcVcp[DdcCiApi.VCP_BRIGHTNESS] = _stagedDdcBrightness;
             UpdateDdcStagedUi();
         };
         SliderDdcContrast.ValueChanged += v =>
         {
             if (_suppressUiEvents) return;
             _stagedDdcContrast = (uint)Math.Round(v);
-            _stagedDdcVcp[DdcCiApi.VCP_CONTRAST] = _stagedDdcContrast;
             UpdateDdcStagedUi();
         };
     }
@@ -374,7 +373,9 @@ public partial class MainWindow : Window
             GpuStatusDot.Fill = (System.Windows.Media.Brush)FindResource(settings.IsEnabled ? "AccentGreen" : "TextMuted");
 
             var gpu = _controller.Engine.PrimaryGpu;
-            GpuBadgeText.Text = $"{gpu.Vendor} · {ShortenGpuName(gpu.Name)}";
+            GpuBadgeText.Text = !string.IsNullOrWhiteSpace(ShowcaseGpuBadgeOverride)
+                ? ShowcaseGpuBadgeOverride
+                : $"{gpu.Vendor} · {ShortenGpuName(gpu.Name)}";
 
             if (_controller.EditingGameRule is not null)
             {
@@ -792,17 +793,19 @@ public partial class MainWindow : Window
         MonitorCombo.SelectedIndex = selectedIndex;
         if (queryDdc)
         {
-            var targets = selectedIndex > 0
-                ? new List<DisplayInfo> { displays[selectedIndex - 1] }
-                : displays.ToList();
-            QueryDdcAsync(targets);
+            // Target ONE specific physical monitor for DDC/CI (never cross-write two different panels!)
+            DisplayInfo? ddcTarget = selectedIndex > 0
+                ? displays[selectedIndex - 1]
+                : displays.FirstOrDefault();
+            QueryDdcAsync(ddcTarget);
         }
     }
 
-    private void QueryDdcAsync(List<DisplayInfo> targets)
+    private void QueryDdcAsync(DisplayInfo? target)
     {
-        _ddcTargets = targets;
-        if (targets.Count == 0)
+        int gen = ++_ddcQueryGeneration;
+        _ddcActiveDisplay = null;
+        if (target is null)
         {
             DdcStatusText.Text = "—";
             DdcMiniLabel.Text = "—";
@@ -812,52 +815,32 @@ public partial class MainWindow : Window
             return;
         }
 
-        DdcStatusText.Text = Loc.T("ddc_query");
-        _ = Task.Run(() =>
-        {
-            var supported = new List<(DisplayInfo Display, DdcCiCapabilities Caps)>();
-            foreach (var d in targets)
-            {
-                var caps = _controller.Engine.QueryMonitorDdcCi(d);
-                if (caps.Supported) supported.Add((d, caps));
-            }
-            return supported;
-        }).ContinueWith(t =>
+        DdcStatusText.Text = $"{Loc.T("ddc_query")} ({target.FriendlyName})";
+        _ = Task.Run(() => _controller.Engine.QueryMonitorDdcCi(target)).ContinueWith(t =>
         {
             Dispatcher.Invoke(() =>
             {
-                if (!ReferenceEquals(_ddcTargets, targets)) return;
-                var supported = t.Result;
-                if (supported.Count > 0)
+                if (gen != _ddcQueryGeneration) return;
+                var caps = t.Result;
+                if (caps.Supported)
                 {
-                    // Only write to monitors that actually responded to DDC/CI
-                    _ddcTargets = supported.Select(x => x.Display).ToList();
-                    var first = supported[0];
-
-                    // Automatically capture original full VCP hardware backup on first encounter per monitor
-                    foreach (var (disp, caps) in supported)
-                        _controller.EnsureMonitorBackup(disp, caps);
-
-                    ApplyDdcCapabilitiesToUi(first.Caps);
+                    _ddcActiveDisplay = target;
+                    _controller.EnsureMonitorBackup(target, caps);
+                    ApplyDdcValuesToSliders(caps);
 
                     DdcSlidersPanel.IsEnabled = true;
                     DdcSlidersPanel.Opacity = 1.0;
-                    string names = string.Join(", ", supported.Select(s => s.Display.FriendlyName));
-                    DdcStatusText.Text = $"{Loc.T("ddc_connected")} ({names} · {first.Caps.Features.Count} VCP)";
-                    DdcMiniLabel.Text = $"{first.Caps.Features.Count} VCP";
+                    DdcStatusText.Text = $"{Loc.T("ddc_connected")} ({target.FriendlyName})";
+                    DdcMiniLabel.Text = "OK";
                     DotDdc.Fill = (System.Windows.Media.Brush)FindResource("AccentGreen");
                     UpdateDdcStagedUi();
                 }
                 else
                 {
-                    _ddcTargets = [];
-                    _liveDdcVcp.Clear();
-                    _stagedDdcVcp.Clear();
-                    _ddcFeatureMeta.Clear();
-                    DdcDynamicFeaturesPanel.Children.Clear();
+                    _ddcActiveDisplay = null;
                     DdcSlidersPanel.IsEnabled = false;
                     DdcSlidersPanel.Opacity = 0.45;
-                    DdcStatusText.Text = Loc.T("ddc_unsupported");
+                    DdcStatusText.Text = $"{Loc.T("ddc_unsupported")} ({target.FriendlyName})";
                     DdcMiniLabel.Text = "—";
                     DdcBackupInfoText.Text = "";
                     DdcStagedBar.Visibility = Visibility.Collapsed;
@@ -867,20 +850,8 @@ public partial class MainWindow : Window
         });
     }
 
-    private void ApplyDdcCapabilitiesToUi(DdcCiCapabilities caps)
+    private void ApplyDdcValuesToSliders(DdcCiCapabilities caps)
     {
-        _liveDdcVcp.Clear();
-        _stagedDdcVcp.Clear();
-        _ddcFeatureMeta.Clear();
-        DdcDynamicFeaturesPanel.Children.Clear();
-
-        foreach (var f in caps.Features)
-        {
-            _liveDdcVcp[f.Code] = f.CurrentValue;
-            _stagedDdcVcp[f.Code] = f.CurrentValue;
-            _ddcFeatureMeta[f.Code] = f;
-        }
-
         _liveDdcBrightness = caps.BrightnessCurrent;
         _liveDdcContrast = caps.ContrastCurrent;
         _stagedDdcBrightness = _liveDdcBrightness;
@@ -900,152 +871,34 @@ public partial class MainWindow : Window
         SliderDdcContrast.DefaultValue = _liveDdcContrast;
         SliderDdcContrast.SetValueSilent(_liveDdcContrast);
         SliderDdcContrast.IsEnabled = _ddcSupportsContrast;
-
-        // Build dynamic controls ONLY for extra hardware VCP settings this monitor actually supports
-        foreach (var feat in caps.Features)
-        {
-            if (feat.Code is DdcCiApi.VCP_BRIGHTNESS or DdcCiApi.VCP_CONTRAST)
-                continue;
-
-            var captured = feat;
-            string label = GetVcpFeatureLabel(feat.Key);
-
-            if (!feat.IsDiscrete)
-            {
-                var row = new ColorSliderRow
-                {
-                    Label = label,
-                    Minimum = 0,
-                    Maximum = feat.MaxValue,
-                    DefaultValue = feat.CurrentValue,
-                    TickStep = 1,
-                    ValueFormatter = feat.MaxValue == 100
-                        ? (v => $"{v:0}%")
-                        : (v => $"{v:0}/{feat.MaxValue}")
-                };
-
-                if (feat.Code is DdcCiApi.VCP_RED_GAIN or DdcCiApi.VCP_RED_BLACK) row.ChannelAccent = (System.Windows.Media.Brush)FindResource("AccentRed");
-                else if (feat.Code is DdcCiApi.VCP_GREEN_GAIN or DdcCiApi.VCP_GREEN_BLACK) row.ChannelAccent = (System.Windows.Media.Brush)FindResource("AccentGreen");
-                else if (feat.Code is DdcCiApi.VCP_BLUE_GAIN or DdcCiApi.VCP_BLUE_BLACK) row.ChannelAccent = (System.Windows.Media.Brush)FindResource("AccentBlue");
-
-                row.SetValueSilent(feat.CurrentValue);
-                row.ValueChanged += v =>
-                {
-                    if (_suppressUiEvents) return;
-                    _stagedDdcVcp[captured.Code] = (uint)Math.Round(v);
-                    UpdateDdcStagedUi();
-                };
-                DdcDynamicFeaturesPanel.Children.Add(row);
-            }
-            else if (feat.AllowedValues.Count > 1)
-            {
-                var grid = new Grid { Margin = new Thickness(0, 4, 0, 8) };
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(175) });
-
-                var lbl = new TextBlock
-                {
-                    Text = label,
-                    FontSize = 12,
-                    Foreground = (System.Windows.Media.Brush)FindResource("TextSecondary"),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 12, 0)
-                };
-                Grid.SetColumn(lbl, 0);
-
-                var combo = new System.Windows.Controls.ComboBox
-                {
-                    Style = (Style)FindResource("DarkComboBox"),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                int selIdx = 0;
-                for (int i = 0; i < feat.AllowedValues.Count; i++)
-                {
-                    uint val = feat.AllowedValues[i];
-                    combo.Items.Add(new ComboBoxItem
-                    {
-                        Content = DdcCiApi.FormatDiscreteValueName(feat.Code, val),
-                        Tag = val
-                    });
-                    if (val == feat.CurrentValue) selIdx = i;
-                }
-                combo.SelectedIndex = selIdx;
-                combo.SelectionChanged += (_, _) =>
-                {
-                    if (_suppressUiEvents) return;
-                    if (combo.SelectedItem is ComboBoxItem item && item.Tag is uint chosen)
-                    {
-                        _stagedDdcVcp[captured.Code] = chosen;
-                        UpdateDdcStagedUi();
-                    }
-                };
-                Grid.SetColumn(combo, 1);
-
-                grid.Children.Add(lbl);
-                grid.Children.Add(combo);
-                DdcDynamicFeaturesPanel.Children.Add(grid);
-            }
-        }
         _suppressUiEvents = false;
-    }
-
-    private static string GetVcpFeatureLabel(string key) => key switch
-    {
-        "brightness" => Loc.T("sl_ddc_b"),
-        "contrast" => Loc.T("sl_ddc_c"),
-        "sharpness" => Loc.T("vcp_sharpness"),
-        "red_gain" => Loc.T("vcp_red_gain"),
-        "green_gain" => Loc.T("vcp_green_gain"),
-        "blue_gain" => Loc.T("vcp_blue_gain"),
-        "red_black" => Loc.T("vcp_red_black"),
-        "green_black" => Loc.T("vcp_green_black"),
-        "blue_black" => Loc.T("vcp_blue_black"),
-        "saturation" => Loc.T("vcp_saturation"),
-        "volume" => Loc.T("vcp_volume"),
-        "color_preset" => Loc.T("vcp_color_preset"),
-        "display_mode" => Loc.T("vcp_display_mode"),
-        "input_source" => Loc.T("vcp_input_source"),
-        _ => key
-    };
-
-    private Dictionary<byte, uint> GetPendingDdcChanges()
-    {
-        var diff = new Dictionary<byte, uint>();
-        foreach (var (code, stagedVal) in _stagedDdcVcp)
-        {
-            if (!_liveDdcVcp.TryGetValue(code, out uint liveVal) || stagedVal != liveVal)
-                diff[code] = stagedVal;
-        }
-        return diff;
     }
 
     private void UpdateDdcStagedUi(string? statusOverride = null)
     {
         if (DdcStagedBar is null || BtnDdcSaveApply is null) return;
 
-        bool hasTargets = _ddcTargets.Count > 0;
-        var diff = GetPendingDdcChanges();
-        bool isDirty = hasTargets && diff.Count > 0;
+        bool hasTarget = _ddcActiveDisplay is not null;
+        bool bDirty = hasTarget && _ddcSupportsBrightness && _stagedDdcBrightness != _liveDdcBrightness;
+        bool cDirty = hasTarget && _ddcSupportsContrast && _stagedDdcContrast != _liveDdcContrast;
+        bool isDirty = bDirty || cDirty;
 
         BtnDdcSaveApply.IsEnabled = isDirty && !_ddcBusy;
         BtnDdcCancel.Visibility = isDirty ? Visibility.Visible : Visibility.Collapsed;
         BtnDdcCancel.IsEnabled = !_ddcBusy;
-        BtnDdcBackup.IsEnabled = hasTargets && !_ddcBusy;
+        BtnDdcBackup.IsEnabled = hasTarget && !_ddcBusy;
+        BtnDdcFactoryReset.IsEnabled = hasTarget && !_ddcBusy;
 
-        MonitorHardwareBackup? backup = hasTargets ? _controller.GetMonitorBackup(_ddcTargets[0]) : null;
+        MonitorHardwareBackup? backup = _ddcActiveDisplay is not null
+            ? _controller.GetMonitorBackup(_ddcActiveDisplay)
+            : null;
         BtnDdcRestore.IsEnabled = backup is not null && !_ddcBusy;
 
         if (isDirty)
         {
             var parts = new List<string>();
-            foreach (var (code, stagedVal) in diff)
-            {
-                uint liveVal = _liveDdcVcp.TryGetValue(code, out uint lv) ? lv : 0;
-                string name = _ddcFeatureMeta.TryGetValue(code, out var meta) ? GetVcpFeatureLabel(meta.Key) : $"0x{code:X2}";
-                string fromTxt = meta?.IsDiscrete == true ? DdcCiApi.FormatDiscreteValueName(code, liveVal) : $"{liveVal}";
-                string toTxt = meta?.IsDiscrete == true ? DdcCiApi.FormatDiscreteValueName(code, stagedVal) : $"{stagedVal}";
-                parts.Add($"{name}: {fromTxt} → {toTxt}");
-            }
+            if (bDirty) parts.Add($"{Loc.T("sl_ddc_b")}: {_liveDdcBrightness}% → {_stagedDdcBrightness}%");
+            if (cDirty) parts.Add($"{Loc.T("sl_ddc_c")}: {_liveDdcContrast}% → {_stagedDdcContrast}%");
             DdcStagedText.Text = $"{string.Join("  ·  ", parts)}  ({Loc.T("ddc_staged_hint")})";
             DdcStagedBar.Visibility = Visibility.Visible;
         }
@@ -1061,8 +914,7 @@ public partial class MainWindow : Window
 
         if (backup is not null)
         {
-            int count = Math.Max(2, backup.VcpValues.Count);
-            DdcBackupInfoText.Text = $"{Loc.T("ddc_backup_info")} ({backup.DisplayName}): {Loc.T("sl_ddc_b")} {backup.Brightness}% · {Loc.T("sl_ddc_c")} {backup.Contrast}% · {count} VCP";
+            DdcBackupInfoText.Text = $"{Loc.T("ddc_backup_info")} ({backup.DisplayName}): {Loc.T("sl_ddc_b")} {backup.Brightness}% · {Loc.T("sl_ddc_c")} {backup.Contrast}%";
         }
         else
         {
@@ -1072,104 +924,119 @@ public partial class MainWindow : Window
 
     private void DdcSaveApply_Click(object sender, RoutedEventArgs e)
     {
-        if (_ddcBusy || _ddcTargets.Count == 0) return;
+        if (_ddcBusy || _ddcActiveDisplay is null) return;
 
-        var diff = GetPendingDdcChanges();
-        if (diff.Count == 0) return;
+        uint? targetB = _ddcSupportsBrightness && _stagedDdcBrightness != _liveDdcBrightness ? _stagedDdcBrightness : null;
+        uint? targetC = _ddcSupportsContrast && _stagedDdcContrast != _liveDdcContrast ? _stagedDdcContrast : null;
+        if (!targetB.HasValue && !targetC.HasValue) return;
 
-        var targets = _ddcTargets.ToList();
+        var target = _ddcActiveDisplay;
+        int gen = _ddcQueryGeneration;
         _ddcBusy = true;
         UpdateDdcStagedUi();
 
         _ = Task.Run(() =>
         {
-            foreach (var d in targets)
-                _controller.Engine.ApplyMonitorVcpBatch(d, diff);
-
-            Thread.Sleep(80);
-            return _controller.Engine.QueryMonitorDdcCi(targets[0]);
+            _controller.Engine.ApplyMonitorHardwareSettings(target, targetB, targetC);
+            Thread.Sleep(280);
+            return _controller.Engine.QueryMonitorDdcCi(target);
         }).ContinueWith(t =>
         {
             Dispatcher.Invoke(() =>
             {
                 _ddcBusy = false;
-                var confirmed = t.Result;
-                if (confirmed.Supported)
-                    ApplyDdcCapabilitiesToUi(confirmed);
+                if (gen != _ddcQueryGeneration) return;
 
-                UpdateDdcStagedUi($"✓ {Loc.T("ddc_applied_ok")} ({diff.Count} VCP · {_liveDdcBrightness}% / {_liveDdcContrast}%)");
+                var confirmed = t.Result;
+                bool lockedWarning = false;
+                if (confirmed.Supported)
+                {
+                    if (targetB.HasValue && confirmed.SupportsBrightness && confirmed.BrightnessCurrent != targetB.Value)
+                        lockedWarning = true;
+                    if (targetC.HasValue && confirmed.SupportsContrast && confirmed.ContrastCurrent != targetC.Value)
+                        lockedWarning = true;
+
+                    ApplyDdcValuesToSliders(confirmed);
+                }
+
+                string msg = lockedWarning
+                    ? $"⚠ {Loc.T("ddc_osd_locked")} ({_liveDdcBrightness}% / {_liveDdcContrast}%)"
+                    : $"✓ {Loc.T("ddc_applied_ok")} ({_liveDdcBrightness}% / {_liveDdcContrast}%)";
+                UpdateDdcStagedUi(msg);
             });
         });
     }
 
     private void DdcCancel_Click(object sender, RoutedEventArgs e)
     {
-        if (_ddcTargets.Count == 0) return;
-        // Rebuild controls cleanly from live cached state
-        var caps = new DdcCiCapabilities(
-            true, string.Empty, 0, _liveDdcBrightness, 100, 0, _liveDdcContrast, 100,
-            _ddcSupportsBrightness, _ddcSupportsContrast,
-            _ddcFeatureMeta.Values.Select(f => f with { CurrentValue = _liveDdcVcp.TryGetValue(f.Code, out uint lv) ? lv : f.CurrentValue }).ToList());
-        ApplyDdcCapabilitiesToUi(caps);
+        _stagedDdcBrightness = _liveDdcBrightness;
+        _stagedDdcContrast = _liveDdcContrast;
+        _suppressUiEvents = true;
+        SliderDdcBrightness.SetValueSilent(_liveDdcBrightness);
+        SliderDdcContrast.SetValueSilent(_liveDdcContrast);
+        _suppressUiEvents = false;
         UpdateDdcStagedUi();
     }
 
     private void DdcSaveBackup_Click(object sender, RoutedEventArgs e)
     {
-        if (_ddcTargets.Count == 0) return;
-        foreach (var d in _ddcTargets)
-            _controller.SaveMonitorBackup(d, _liveDdcVcp);
-        UpdateDdcStagedUi($"✓ {Loc.T("ddc_backup_saved")} ({_liveDdcVcp.Count} VCP)");
+        if (_ddcActiveDisplay is null) return;
+        _controller.SaveMonitorBackup(_ddcActiveDisplay, _liveDdcBrightness, _liveDdcContrast);
+        UpdateDdcStagedUi($"✓ {Loc.T("ddc_backup_saved")} ({_liveDdcBrightness}% / {_liveDdcContrast}%)");
     }
 
     private void DdcRestoreBackup_Click(object sender, RoutedEventArgs e)
     {
-        if (_ddcBusy || _ddcTargets.Count == 0) return;
-        var backup = _controller.GetMonitorBackup(_ddcTargets[0]);
+        if (_ddcBusy || _ddcActiveDisplay is null) return;
+        var target = _ddcActiveDisplay;
+        var backup = _controller.GetMonitorBackup(target);
         if (backup is null) return;
 
-        var targets = _ddcTargets.ToList();
+        int gen = _ddcQueryGeneration;
         _ddcBusy = true;
         UpdateDdcStagedUi();
 
         _ = Task.Run(() =>
         {
-            foreach (var d in targets)
-            {
-                var b = _controller.GetMonitorBackup(d) ?? backup;
-                var restoreBatch = new Dictionary<byte, uint>();
-                if (b.VcpValues.Count > 0)
-                {
-                    foreach (var (hex, val) in b.VcpValues)
-                    {
-                        if (byte.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out byte code))
-                        {
-                            // Never randomly switch monitor Input Source during backup restore unless explicitly different
-                            if (code == DdcCiApi.VCP_INPUT_SOURCE) continue;
-                            restoreBatch[code] = val;
-                        }
-                    }
-                }
-                else
-                {
-                    if (_ddcSupportsBrightness) restoreBatch[DdcCiApi.VCP_BRIGHTNESS] = b.Brightness;
-                    if (_ddcSupportsContrast) restoreBatch[DdcCiApi.VCP_CONTRAST] = b.Contrast;
-                }
-
-                _controller.Engine.ApplyMonitorVcpBatch(d, restoreBatch);
-            }
-            Thread.Sleep(80);
-            return _controller.Engine.QueryMonitorDdcCi(targets[0]);
+            _controller.Engine.ApplyMonitorHardwareSettings(
+                target,
+                _ddcSupportsBrightness ? backup.Brightness : null,
+                _ddcSupportsContrast ? backup.Contrast : null);
+            Thread.Sleep(280);
+            return _controller.Engine.QueryMonitorDdcCi(target);
         }).ContinueWith(t =>
         {
             Dispatcher.Invoke(() =>
             {
                 _ddcBusy = false;
-                var confirmed = t.Result;
-                if (confirmed.Supported)
-                    ApplyDdcCapabilitiesToUi(confirmed);
-
+                if (gen != _ddcQueryGeneration) return;
+                if (t.Result.Supported) ApplyDdcValuesToSliders(t.Result);
                 UpdateDdcStagedUi($"↺ {Loc.T("ddc_restored_ok")} ({_liveDdcBrightness}% / {_liveDdcContrast}%)");
+            });
+        });
+    }
+
+    private void DdcFactoryReset_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ddcBusy || _ddcActiveDisplay is null) return;
+        var target = _ddcActiveDisplay;
+        int gen = _ddcQueryGeneration;
+        _ddcBusy = true;
+        UpdateDdcStagedUi();
+
+        _ = Task.Run(() =>
+        {
+            _controller.Engine.ResetMonitorFactoryPicture(target);
+            Thread.Sleep(350);
+            return _controller.Engine.QueryMonitorDdcCi(target);
+        }).ContinueWith(t =>
+        {
+            Dispatcher.Invoke(() =>
+            {
+                _ddcBusy = false;
+                if (gen != _ddcQueryGeneration) return;
+                if (t.Result.Supported) ApplyDdcValuesToSliders(t.Result);
+                UpdateDdcStagedUi($"↺ {Loc.T("ddc_reset_ok")} ({_liveDdcBrightness}% / {_liveDdcContrast}%)");
             });
         });
     }
@@ -1205,12 +1072,17 @@ public partial class MainWindow : Window
     private void UpdateDiagnostics()
     {
         var gpu = _controller.Engine.PrimaryGpu;
-        DiagGpuText.Text = $"GPU: {gpu.Name} ({gpu.Vendor}" + (gpu.DedicatedVideoMemoryMb > 0 ? $" · {gpu.DedicatedVideoMemoryMb} MB VRAM)" : ")");
+        DiagGpuText.Text = !string.IsNullOrWhiteSpace(ShowcaseGpuBadgeOverride)
+            ? $"GPU: {ShowcaseGpuBadgeOverride}"
+            : $"GPU: {gpu.Name} ({gpu.Vendor}" + (gpu.DedicatedVideoMemoryMb > 0 ? $" · {gpu.DedicatedVideoMemoryMb} MB VRAM)" : ")");
         DiagApisText.Text = $"API: DWM 5×5 GPU Matrix (0–300%) · GDI 16-bit LUT · Serialized DDC/CI · WinEvent Hook · {_controller.Engine.Displays.Count} Display(s)";
 
         using var proc = Process.GetCurrentProcess();
         double mb = proc.WorkingSet64 / (1024.0 * 1024.0);
-        DiagMemText.Text = $"Working Set: {mb:0.0} MB · Tray: ~5 MB · Config: {SettingsStore.SettingsDirectory}";
+        string cfgDir = !string.IsNullOrWhiteSpace(ShowcaseGpuBadgeOverride)
+            ? @"%LOCALAPPDATA%\OnyxColor"
+            : SettingsStore.SettingsDirectory;
+        DiagMemText.Text = $"Working Set: {mb:0.0} MB · Tray: ~5 MB · Config: {cfgDir}";
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -1648,10 +1520,7 @@ public partial class MainWindow : Window
             var display = item.Tag as DisplayInfo;
             _controller.Settings.TargetDisplayDevice = display?.DeviceName;
             _controller.ApplyAndScheduleSave();
-            var targets = display is not null
-                ? new List<DisplayInfo> { display }
-                : _controller.Engine.Displays.ToList();
-            QueryDdcAsync(targets);
+            QueryDdcAsync(display ?? _controller.Engine.Displays.FirstOrDefault());
         }
     }
 
