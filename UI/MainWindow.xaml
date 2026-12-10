@@ -51,14 +51,19 @@
                         <TextBlock Text="COLOR" FontSize="13.5" FontWeight="Light" Foreground="{StaticResource TextMuted}" Margin="4,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
 
-                    <!-- GPU Badge -->
-                    <Border Grid.Column="1" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
-                            BorderThickness="1" CornerRadius="6" Padding="9,3.5" Margin="16,0,0,0" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse x:Name="GpuStatusDot" Width="6" Height="6" Fill="{StaticResource AccentGreen}" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="GpuBadgeText" Text="Universal GPU" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Border>
+                    <!-- GPU Badge + Direct Per-Monitor Target Selector -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                BorderThickness="1" CornerRadius="6" Padding="9,3.5" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse x:Name="GpuStatusDot" Width="6" Height="6" Fill="{StaticResource AccentGreen}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="GpuBadgeText" Text="Universal GPU" FontSize="11" Foreground="{StaticResource TextSecondary}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ComboBox x:Name="HeaderMonitorCombo" Style="{StaticResource DarkComboBox}" Width="210" Height="27"
+                                  FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
+                                  SelectionChanged="HeaderMonitorCombo_SelectionChanged"/>
+                    </StackPanel>
 
                     <!-- Active Toggle + Window Controls -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
@@ -92,6 +97,23 @@
                                     Click="UpdateNow_Click"/>
                             <Button Style="{StaticResource ChromeIconButton}" Content="✕" Width="26" Height="26" Click="DismissUpdateBanner_Click"/>
                         </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="WaitingGameBanner" Background="#1D170E" BorderBrush="#4C3816"
+                        BorderThickness="0,0,0,1" Padding="18,7" Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <Ellipse Width="7" Height="7" Fill="#F59E0B" Margin="0,0,9,0"/>
+                            <TextBlock x:Name="WaitingGameBannerText" FontSize="11.5" FontWeight="Medium"
+                                       Foreground="#FCD34D" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Button x:Name="BtnApplyDesktopNow" Grid.Column="1" Style="{StaticResource PillButton}" Tag="Active"
+                                Padding="10,4.5" FontSize="11" Click="ApplyDesktopNow_Click"/>
                     </Grid>
                 </Border>
 

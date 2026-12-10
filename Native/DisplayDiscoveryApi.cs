@@ -6,12 +6,16 @@ public sealed record DisplayInfo(
     string DeviceName,
     string FriendlyName,
     IntPtr HMonitor,
+    int Left,
+    int Top,
     int Width,
     int Height,
     int RefreshRate,
     bool IsPrimary
 )
 {
+    public NativeRect Bounds => new() { Left = Left, Top = Top, Right = Left + Width, Bottom = Top + Height };
+
     public string DisplayLabel =>
         $"{FriendlyName} ({Width}×{Height} @ {RefreshRate}Hz)" + (IsPrimary ? " • Primary" : "");
 }
@@ -250,8 +254,10 @@ public static class DisplayDiscoveryApi
                     DeviceName: info.szDevice,
                     FriendlyName: friendly,
                     HMonitor: hMon,
-                    Width: width,
-                    Height: height,
+                    Left: info.rcMonitor.Left,
+                    Top: info.rcMonitor.Top,
+                    Width: info.rcMonitor.Right - info.rcMonitor.Left,
+                    Height: info.rcMonitor.Bottom - info.rcMonitor.Top,
                     RefreshRate: hz,
                     IsPrimary: (info.dwFlags & MONITORINFOF_PRIMARY) != 0
                 ));

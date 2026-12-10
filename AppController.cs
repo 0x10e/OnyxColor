@@ -506,6 +506,9 @@ public sealed class AppController : IDisposable
     public void SetEnabled(bool enabled, bool showToast = false)
     {
         Settings.IsEnabled = enabled;
+        // If user explicitly toggles Master ON while on desktop, ensure desktop colors actually engage
+        if (enabled && Settings.OnlyActiveInGames && _activeAutoGameName is null && _editingGameRule is null)
+            Settings.OnlyActiveInGames = false;
         SyncAdaptiveDarkEngine();
         ApplyEngineState();
         RefreshTrayState();
@@ -526,7 +529,11 @@ public sealed class AppController : IDisposable
     {
         Settings.Profile = preset.Profile.Clone();
         if (_editingGameRule is null)
+        {
             Settings.ActivePresetName = preset.Name;
+            if (Settings.OnlyActiveInGames && _activeAutoGameName is null)
+                Settings.OnlyActiveInGames = false;
+        }
         Settings.IsEnabled = true;
         SyncAdaptiveDarkEngine();
         ApplyEngineState();

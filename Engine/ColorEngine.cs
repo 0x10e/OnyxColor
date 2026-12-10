@@ -125,11 +125,9 @@ public sealed class ColorEngine : IDisposable
                 if (shouldApply && scopedWindowHwnd != IntPtr.Zero && _windowOverlay is not null)
                 {
                     var matrix = ColorMatrixBuilder.Build(profile);
-                    // Keep full desktop / secondary monitors at original untouched matrix
                     var restoreMat = _hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity();
                     MagnificationApi.MagSetFullscreenColorEffect(ref restoreMat);
 
-                    // Scope 5x5 matrix strictly to the active game window rectangle
                     bool scopedOk = _windowOverlay.ApplyToWindow(scopedWindowHwnd, matrix);
                     if (scopedOk)
                     {
@@ -138,7 +136,29 @@ public sealed class ColorEngine : IDisposable
                     }
                     else
                     {
-                        // Fallback if window is minimized / exclusive fullscreen
+                        LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
+                    }
+                }
+                else if (shouldApply && !string.IsNullOrEmpty(targetDisplayDevice) && _windowOverlay is not null)
+                {
+                    // True per-monitor 5x5 color matrix scoping: affects ONLY the selected monitor, leaving other monitors untouched!
+                    var selectedDisplay = _displays.FirstOrDefault(d =>
+                        string.Equals(d.DeviceName, targetDisplayDevice, StringComparison.OrdinalIgnoreCase));
+                    var matrix = ColorMatrixBuilder.Build(profile);
+
+                    if (selectedDisplay is not null && _displays.Count > 1)
+                    {
+                        var restoreMat = _hasOriginalMagEffect ? _originalMagEffect : MagColorEffect.Identity();
+                        MagnificationApi.MagSetFullscreenColorEffect(ref restoreMat);
+
+                        if (_windowOverlay.ApplyToMonitorRect(selectedDisplay.Bounds, matrix))
+                            LastMatrixApplied = true;
+                        else
+                            LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
+                    }
+                    else
+                    {
+                        _windowOverlay.Hide();
                         LastMatrixApplied = MagnificationApi.MagSetFullscreenColorEffect(ref matrix);
                     }
                 }

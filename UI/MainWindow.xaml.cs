@@ -117,6 +117,8 @@ public partial class MainWindow : Window
             BtnResetAll.ToolTip = Loc.T("reset_tip");
             BtnSaveGameCustom.Content = Loc.T("save_finish");
             BtnCancelGameCustom.Content = Loc.T("cancel");
+            WaitingGameBannerText.Text = Loc.T("waiting_game_banner");
+            BtnApplyDesktopNow.Content = Loc.T("apply_desktop_now");
 
             TabColor.Content = Loc.T("tab_color");
             TabChannels.Content = Loc.T("tab_channels");
@@ -368,9 +370,19 @@ public partial class MainWindow : Window
             var settings = _controller.Settings;
             var p = settings.Profile;
 
+            bool waitingForGame = settings.IsEnabled && settings.OnlyActiveInGames &&
+                                  _controller.ActiveAutoGameName is null && _controller.EditingGameRule is null;
+
             MasterToggle.IsChecked = settings.IsEnabled;
-            MasterStateText.Text = settings.IsEnabled ? Loc.T("active") : Loc.T("bypass");
-            GpuStatusDot.Fill = (System.Windows.Media.Brush)FindResource(settings.IsEnabled ? "AccentGreen" : "TextMuted");
+            MasterStateText.Text = !settings.IsEnabled
+                ? Loc.T("bypass")
+                : waitingForGame
+                    ? Loc.T("waiting_game_badge")
+                    : Loc.T("active");
+            GpuStatusDot.Fill = waitingForGame
+                ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 158, 11))
+                : (System.Windows.Media.Brush)FindResource(settings.IsEnabled ? "AccentGreen" : "TextMuted");
+            WaitingGameBanner.Visibility = waitingForGame ? Visibility.Visible : Visibility.Collapsed;
 
             var gpu = _controller.Engine.PrimaryGpu;
             GpuBadgeText.Text = !string.IsNullOrWhiteSpace(ShowcaseGpuBadgeOverride)
@@ -696,7 +708,27 @@ public partial class MainWindow : Window
         if (_suppressUiEvents) return;
         mutator(_controller.Settings.Profile);
         if (_controller.EditingGameRule is null)
+        {
             _controller.Settings.ActivePresetName = Loc.T("custom");
+            // When user drags desktop color/RGB sliders directly, engage desktop colors immediately!
+            bool changedMode = false;
+            if (!_controller.Settings.IsEnabled)
+            {
+                _controller.Settings.IsEnabled = true;
+                changedMode = true;
+            }
+            if (_controller.Settings.OnlyActiveInGames && _controller.ActiveAutoGameName is null)
+            {
+                _controller.Settings.OnlyActiveInGames = false;
+                changedMode = true;
+            }
+            if (changedMode)
+            {
+                _controller.ApplyAndScheduleSave();
+                SyncFromController();
+                return;
+            }
+        }
         _controller.ApplyAndScheduleSave();
         _suppressUiEvents = true;
         RebuildPresetCombo();
@@ -778,7 +810,9 @@ public partial class MainWindow : Window
     private void PopulateMonitors(bool queryDdc)
     {
         MonitorCombo.Items.Clear();
+        HeaderMonitorCombo.Items.Clear();
         MonitorCombo.Items.Add(new ComboBoxItem { Content = Loc.T("all_monitors"), Tag = (DisplayInfo?)null });
+        HeaderMonitorCombo.Items.Add(new ComboBoxItem { Content = Loc.T("all_monitors"), Tag = (DisplayInfo?)null });
 
         int selectedIndex = 0;
         var displays = _controller.Engine.Displays;
@@ -786,11 +820,13 @@ public partial class MainWindow : Window
         {
             var d = displays[i];
             MonitorCombo.Items.Add(new ComboBoxItem { Content = d.DisplayLabel, Tag = d });
+            HeaderMonitorCombo.Items.Add(new ComboBoxItem { Content = d.FriendlyName + (d.IsPrimary ? " • 1" : $" • {i + 1}"), Tag = d });
             if (string.Equals(_controller.Settings.TargetDisplayDevice, d.DeviceName, StringComparison.OrdinalIgnoreCase))
                 selectedIndex = i + 1;
         }
 
         MonitorCombo.SelectedIndex = selectedIndex;
+        HeaderMonitorCombo.SelectedIndex = selectedIndex;
         if (queryDdc)
         {
             // Target ONE specific physical monitor for DDC/CI (never cross-write two different panels!)
@@ -1512,16 +1548,45 @@ public partial class MainWindow : Window
             SyncFromController();
     }
 
+    private void ApplyDesktopNow_Click(object sender, RoutedEventArgs e)
+    {
+        _controller.Settings.OnlyActiveInGames = false;
+        _controller.Settings.IsEnabled = true;
+        _controller.ApplySystemSettings();
+        SyncFromController();
+    }
+
+    private void HeaderMonitorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        if (HeaderMonitorCombo.SelectedItem is ComboBoxItem item)
+        {
+            var display = item.Tag as DisplayInfo;
+            _suppressUiEvents = true;
+            MonitorCombo.SelectedIndex = HeaderMonitorCombo.SelectedIndex;
+            _suppressUiEvents = false;
+            ApplyMonitorSelection(display);
+        }
+    }
+
     private void MonitorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents) return;
         if (MonitorCombo.SelectedItem is ComboBoxItem item)
         {
             var display = item.Tag as DisplayInfo;
-            _controller.Settings.TargetDisplayDevice = display?.DeviceName;
-            _controller.ApplyAndScheduleSave();
-            QueryDdcAsync(display ?? _controller.Engine.Displays.FirstOrDefault());
+            _suppressUiEvents = true;
+            HeaderMonitorCombo.SelectedIndex = MonitorCombo.SelectedIndex;
+            _suppressUiEvents = false;
+            ApplyMonitorSelection(display);
         }
+    }
+
+    private void ApplyMonitorSelection(DisplayInfo? display)
+    {
+        _controller.Settings.TargetDisplayDevice = display?.DeviceName;
+        _controller.ApplyAndScheduleSave();
+        QueryDdcAsync(display ?? _controller.Engine.Displays.FirstOrDefault());
     }
 
     private void RefreshDisplays_Click(object sender, RoutedEventArgs e)

@@ -117,13 +117,15 @@ public sealed class WindowMagnifierOverlay : IDisposable
     private IntPtr _hostHwnd;
     private IntPtr _magHwnd;
     private IntPtr _targetHwnd;
+    private NativeRect? _fixedMonitorRect;
     private NativeRect _lastRect;
     private MagColorEffect _currentEffect = MagColorEffect.Identity();
     private bool _isVisible;
     private bool _disposed;
 
-    public bool IsActive => _isVisible && _targetHwnd != IntPtr.Zero;
+    public bool IsActive => _isVisible && (_targetHwnd != IntPtr.Zero || _fixedMonitorRect.HasValue);
     public IntPtr TargetHwnd => _targetHwnd;
+    public bool IsMonitorScoped => _isVisible && _fixedMonitorRect.HasValue;
 
     public WindowMagnifierOverlay(Dispatcher? dispatcher = null)
     {
@@ -148,7 +150,42 @@ public sealed class WindowMagnifierOverlay : IDisposable
         if (!EnsureCreated())
             return false;
 
+        _fixedMonitorRect = null;
         _targetHwnd = targetHwnd;
+        _currentEffect = effect;
+
+        var eff = effect;
+        if (!MagnificationApi.MagSetColorEffect(_magHwnd, ref eff))
+        {
+            Hide();
+            return false;
+        }
+
+        _lastRect = default;
+        bool positioned = SyncWindowBounds(forceUpdate: true);
+        if (positioned)
+        {
+            _trackTimer?.Start();
+            return true;
+        }
+
+        Hide();
+        return false;
+    }
+
+    public bool ApplyToMonitorRect(NativeRect monitorRect, MagColorEffect effect)
+    {
+        if (_disposed || monitorRect.Width < 64 || monitorRect.Height < 64)
+        {
+            Hide();
+            return false;
+        }
+
+        if (!EnsureCreated())
+            return false;
+
+        _targetHwnd = IntPtr.Zero;
+        _fixedMonitorRect = monitorRect;
         _currentEffect = effect;
 
         var eff = effect;
@@ -174,6 +211,7 @@ public sealed class WindowMagnifierOverlay : IDisposable
     {
         _trackTimer?.Stop();
         _targetHwnd = IntPtr.Zero;
+        _fixedMonitorRect = null;
         _lastRect = default;
 
         if (_hostHwnd != IntPtr.Zero && _isVisible)
@@ -236,7 +274,6 @@ public sealed class WindowMagnifierOverlay : IDisposable
                 return false;
 
             SetLayeredWindowAttributes(_hostHwnd, 0, 255, LWA_ALPHA);
-            SetWindowDisplayAffinity(_hostHwnd, WDA_EXCLUDEFROMCAPTURE);
 
             _magHwnd = CreateWindowEx(
                 0,
@@ -266,18 +303,30 @@ public sealed class WindowMagnifierOverlay : IDisposable
 
     private bool SyncWindowBounds(bool forceUpdate = false)
     {
-        if (_disposed || _hostHwnd == IntPtr.Zero || _magHwnd == IntPtr.Zero || _targetHwnd == IntPtr.Zero)
+        if (_disposed || _hostHwnd == IntPtr.Zero || _magHwnd == IntPtr.Zero)
             return false;
 
-        // Hide immediately if user Alt-Tabbed, minimized, or closed the game window
-        IntPtr fg = GetForegroundWindow();
-        if (fg != _targetHwnd || !TryGetVisibleWindowRect(_targetHwnd, out var rect))
+        NativeRect rect;
+        if (_fixedMonitorRect.HasValue)
         {
-            if (_isVisible)
+            rect = _fixedMonitorRect.Value;
+        }
+        else if (_targetHwnd != IntPtr.Zero)
+        {
+            // Hide immediately if user Alt-Tabbed, minimized, or closed the game window
+            IntPtr fg = GetForegroundWindow();
+            if (fg != _targetHwnd || !TryGetVisibleWindowRect(_targetHwnd, out rect))
             {
-                ShowWindow(_hostHwnd, SW_HIDE);
-                _isVisible = false;
+                if (_isVisible)
+                {
+                    ShowWindow(_hostHwnd, SW_HIDE);
+                    _isVisible = false;
+                }
+                return false;
             }
+        }
+        else
+        {
             return false;
         }
 
@@ -292,7 +341,6 @@ public sealed class WindowMagnifierOverlay : IDisposable
         }
         else
         {
-            // Keep DWM magnifier surface refreshing cleanly over live game frames
             MagnificationApi.MagSetWindowSource(_magHwnd, rect);
         }
 
