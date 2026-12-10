@@ -47,16 +47,17 @@ public static class PresetLibrary
         new NamedPreset
         {
             Name = "Dark Boost",
-            Subtitle = "Shadow & night visibility lift",
+            Subtitle = "Adaptive dark-scene visibility",
             Category = "Visibility",
             IsBuiltIn = true,
             Profile = new ColorProfile
             {
                 DigitalVibrance = 145,
-                Gamma = 1.15,
-                DarkAreaBoost = 65,
+                Gamma = 1.12,
+                DarkAreaBoost = 40,
                 DarkAreaRange = 50,
-                NightVisibility = 35
+                AdaptiveDarkBoost = true,
+                AdaptiveDarkMax = 75
             }
         },
         new NamedPreset

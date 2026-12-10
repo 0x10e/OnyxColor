@@ -73,7 +73,7 @@
                 </Grid>
             </Border>
 
-            <!-- Row 1: Banners (Per-Game Custom Edit + GitHub Update Banner) -->
+            <!-- Row 1: Contextual Banners (GitHub Update + Per-Game Custom Profile Editing) -->
             <StackPanel Grid.Row="1">
                 <Border x:Name="UpdateBanner" Background="#121A2B" BorderBrush="#263B63"
                         BorderThickness="0,0,0,1" Padding="18,7" Visibility="Collapsed">
@@ -118,7 +118,7 @@
                 </Border>
             </StackPanel>
 
-            <!-- Row 2: Uncluttered Navigation Tabs (Left) + Clean Preset Controls (Right) -->
+            <!-- Row 2: Clean 6-Tab Navigation Bar + Compact Preset Controls -->
             <Border Grid.Row="2" Background="{StaticResource BgSurface}"
                     BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="18,0">
                 <Grid>
@@ -128,24 +128,21 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <!-- 5 Clean Tabs -->
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                        <RadioButton x:Name="TabColor" Style="{StaticResource NavTab}" GroupName="Nav" IsChecked="True" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabChannels" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabHotkeys" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabDisplay" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
-                        <RadioButton x:Name="TabSystem" Style="{StaticResource NavTab}" GroupName="Nav" Margin="3,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabColor" Style="{StaticResource NavTab}" Padding="11,7" GroupName="Nav" IsChecked="True" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabChannels" Style="{StaticResource NavTab}" Padding="11,7" GroupName="Nav" Margin="2,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabGames" Style="{StaticResource NavTab}" Padding="11,7" GroupName="Nav" Margin="2,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabHotkeys" Style="{StaticResource NavTab}" Padding="11,7" GroupName="Nav" Margin="2,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabDisplay" Style="{StaticResource NavTab}" Padding="11,7" GroupName="Nav" Margin="2,0,0,0" Checked="NavTab_Checked"/>
+                        <RadioButton x:Name="TabSystem" Style="{StaticResource NavTab}" Padding="11,7" GroupName="Nav" Margin="2,0,0,0" Checked="NavTab_Checked"/>
                     </StackPanel>
 
-                    <!-- Clean Preset Dropdown + Save / Import / Export / Reset -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="LblPresetSelector" FontSize="11.5" Foreground="{StaticResource TextMuted}"
-                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <ComboBox x:Name="PresetCombo" Style="{StaticResource DarkComboBox}" Width="148"
+                        <ComboBox x:Name="PresetCombo" Style="{StaticResource DarkComboBox}" Width="140"
                                   SelectionChanged="PresetCombo_SelectionChanged" Margin="0,0,6,0"/>
 
                         <StackPanel x:Name="SavePresetInlineBox" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,6,0">
-                            <TextBox x:Name="NewPresetNameBox" Style="{StaticResource DarkTextBox}" Width="112"
+                            <TextBox x:Name="NewPresetNameBox" Style="{StaticResource DarkTextBox}" Width="110"
                                      KeyDown="NewPresetNameBox_KeyDown"/>
                             <Button x:Name="BtnConfirmSavePreset" Style="{StaticResource PillButton}" Margin="4,0,0,0" Padding="9,5"
                                     Click="ConfirmSavePreset_Click"/>
@@ -155,28 +152,28 @@
 
                         <Button x:Name="OpenSavePresetBtn" Style="{StaticResource PillButton}" Padding="9,5.5"
                                 Click="OpenSavePreset_Click" Margin="0,0,5,0"/>
-                        <Button x:Name="BtnImportPreset" Style="{StaticResource PillButton}" Padding="9,5.5"
+                        <Button x:Name="BtnImportPreset" Style="{StaticResource PillButton}" Padding="8,5.5"
                                 Click="ImportPreset_Click" Margin="0,0,5,0"/>
-                        <Button x:Name="BtnExportPreset" Style="{StaticResource PillButton}" Padding="9,5.5"
+                        <Button x:Name="BtnExportPreset" Style="{StaticResource PillButton}" Padding="8,5.5"
                                 Click="ExportPreset_Click" Margin="0,0,5,0"/>
-                        <Button x:Name="BtnResetAll" Style="{StaticResource PillButton}" Content="↺" Padding="9,5.5"
+                        <Button x:Name="BtnResetAll" Style="{StaticResource PillButton}" Content="↺" Padding="8,5.5"
                                 Click="ResetAll_Click"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- Row 3: Main Workspace (Left) + Always-Visible Right Panel (Preview + Game Detection with Icons) -->
+            <!-- Row 3: Spacious Main Workspace (Left) + Clean Live Preview Panel (Right) -->
             <Grid Grid.Row="3" Margin="18,14,18,16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="312"/>
+                    <ColumnDefinition Width="264"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- LEFT MAIN WORKSPACE -->
                 <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               Margin="0,0,16,0" Padding="0,0,8,0">
                     <Grid>
-                        <!-- TAB 1: COLOR -->
+                        <!-- TAB 1: COLOR & ADAPTIVE DARK-AREA BRIGHTENING -->
                         <StackPanel x:Name="PanelColor">
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14,16,6" Margin="0,0,0,12">
@@ -197,14 +194,34 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Dedicated Dark-Area Brightening Card -->
+                            <!-- Unified Dark-Area Brightening (Adaptive Auto + Manual, Zero Duplicates) -->
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14,16,6" Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock x:Name="LblSecDarkBoost" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblSecDarkBoost" Grid.Column="0" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock x:Name="AdaptiveLiveBadge" Grid.Column="1" FontSize="10.5" FontFamily="Consolas" Foreground="{StaticResource AccentGreen}"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock x:Name="LblAdaptiveDarkT" FontSize="12.5" FontWeight="Medium"/>
+                                            <TextBlock x:Name="LblAdaptiveDarkS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkAdaptiveDark" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="AdaptiveDarkToggle_Click"/>
+                                    </Grid>
+
+                                    <controls:ColorSliderRow x:Name="SliderAdaptiveMax" Minimum="15" Maximum="100" DefaultValue="65" TickStep="1"/>
                                     <controls:ColorSliderRow x:Name="SliderDarkBoost" Minimum="0" Maximum="100" DefaultValue="0" TickStep="1"/>
-                                    <controls:ColorSliderRow x:Name="SliderDarkRange" Minimum="15" Maximum="75" DefaultValue="42" TickStep="1"/>
-                                    <controls:ColorSliderRow x:Name="SliderNightVis" Minimum="0" Maximum="100" DefaultValue="0" TickStep="1"/>
+                                    <controls:ColorSliderRow x:Name="SliderDarkRange" Minimum="15" Maximum="75" DefaultValue="44" TickStep="1"/>
                                 </StackPanel>
                             </Border>
 
@@ -220,13 +237,12 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- TAB 2: RGB & CURVE -->
+                        <!-- TAB 2: RGB & TONE CURVE (Zero duplicate shadow sliders) -->
                         <StackPanel x:Name="PanelChannels" Visibility="Collapsed">
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14,16,6" Margin="0,0,0,12">
                                 <StackPanel>
                                     <TextBlock x:Name="LblSecLutCurve" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
-                                    <controls:ColorSliderRow x:Name="SliderShadowBoost" Minimum="-30" Maximum="30" DefaultValue="0" TickStep="1"/>
                                     <controls:ColorSliderRow x:Name="SliderSCurve" Minimum="-30" Maximum="30" DefaultValue="0" TickStep="1"/>
                                     <controls:ColorSliderRow x:Name="SliderBlackLevel" Minimum="-20" Maximum="20" DefaultValue="0" TickStep="1"/>
                                     <controls:ColorSliderRow x:Name="SliderWhiteLevel" Minimum="70" Maximum="100" DefaultValue="100" TickStep="1"/>
@@ -264,7 +280,69 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- TAB 3: CUSTOM HOTKEYS (ACTIONS & COLOR MODES) -->
+                        <!-- TAB 3: DEDICATED SPACIOUS GAME DETECTION TAB (Official Icons + Per-Game Profiles) -->
+                        <StackPanel x:Name="PanelGames" Visibility="Collapsed">
+                            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="LblSecGameDetect" FontSize="10.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock x:Name="LblGameAutoT" FontSize="12.5" FontWeight="Medium"/>
+                                            <TextBlock x:Name="LblGameAutoS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkGameAutoSwitch" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                            <TextBlock x:Name="LblOnlyInGames" FontSize="12.5" FontWeight="Medium"/>
+                                            <TextBlock x:Name="LblOnlyInGamesS" FontSize="11" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="ChkOnlyInGames" Grid.Column="1" Style="{StaticResource MinimalToggle}" VerticalAlignment="Center" Click="SystemToggle_Click"/>
+                                    </Grid>
+
+                                    <WrapPanel>
+                                        <Button x:Name="BtnScanGames" Style="{StaticResource PillButton}" Tag="Active"
+                                                Padding="14,7" FontSize="12" Click="ScanInstalledGames_Click" Margin="0,0,8,0"/>
+                                        <Button x:Name="BtnBrowseExe" Style="{StaticResource PillButton}"
+                                                Padding="12,7" FontSize="12" Click="BrowseGameExe_Click" Margin="0,0,8,0"/>
+                                        <Button x:Name="BtnPickRunning" Style="{StaticResource PillButton}"
+                                                Padding="12,7" FontSize="12" Click="PickRunningProcess_Click"/>
+                                    </WrapPanel>
+
+                                    <ComboBox x:Name="RunningProcessPicker" Style="{StaticResource DarkComboBox}"
+                                              Visibility="Collapsed" Margin="0,10,0,0" SelectionChanged="RunningProcessPicker_SelectionChanged"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="LblSecDetectedGames" Grid.Column="0" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock x:Name="GameCountBadge" Grid.Column="1" FontSize="10.5" FontFamily="Consolas" Foreground="{StaticResource TextSecondary}"/>
+                                    </Grid>
+                                    <StackPanel x:Name="GamesListPanel"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- TAB 4: CUSTOM HOTKEYS (YOUR SAVED PROFILES + ACTIONS) -->
                         <StackPanel x:Name="PanelHotkeys" Visibility="Collapsed">
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
@@ -285,7 +363,7 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- TAB 4: DISPLAY & FILTERS -->
+                        <!-- TAB 5: DISPLAY & FILTERS (Fixed WrapPanel height so zero filter text clips!) -->
                         <StackPanel x:Name="PanelDisplay" Visibility="Collapsed">
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
@@ -328,16 +406,16 @@
                             </Border>
 
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
-                                    BorderThickness="1" CornerRadius="10" Padding="16,14">
+                                    BorderThickness="1" CornerRadius="10" Padding="16,14,16,6">
                                 <StackPanel>
                                     <TextBlock x:Name="LblSecFilters" FontSize="10.5" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextMuted}" Margin="0,0,0,12"/>
-                                    <WrapPanel x:Name="FilterModesPanel" ItemHeight="32"/>
+                                    <WrapPanel x:Name="FilterModesPanel"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
 
-                        <!-- TAB 4: SETTINGS (All rows strictly 2-column Grid: *, Auto -> ZERO text overlap!) -->
+                        <!-- TAB 6: SETTINGS & AUTO UPDATES -->
                         <StackPanel x:Name="PanelSystem" Visibility="Collapsed">
                             <Border Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
                                     BorderThickness="1" CornerRadius="10" Padding="16,14" Margin="0,0,0,12">
@@ -345,7 +423,6 @@
                                     <TextBlock x:Name="LblSecSys" FontSize="10.5" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextMuted}" Margin="0,0,0,14"/>
 
-                                    <!-- Language Selector -->
                                     <Grid Margin="0,0,0,14">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -511,16 +588,18 @@
                     </Grid>
                 </ScrollViewer>
 
-                <!-- RIGHT PANEL: Live Preview + Always-Visible Game Detection with Real Game Icons -->
+                <!-- RIGHT PANEL: Clean Minimalist Live Preview & Engine Status -->
                 <Grid Grid.Column="1">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Compact Live LUT Curve + Swatches + Hold-to-Compare -->
+                    <!-- Tone Curve Card -->
                     <Border Grid.Row="0" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
-                            BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,12">
+                            BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
@@ -531,83 +610,72 @@
                                 <TextBlock x:Name="CurveStatsBadge" Grid.Column="1" Text="100% · γ 1.00" FontSize="10" FontFamily="Consolas"
                                            Foreground="{StaticResource TextSecondary}"/>
                             </Grid>
-                            <controls:ToneCurveCanvas x:Name="ToneCurve" Height="104" Margin="0,0,0,8"/>
-                            <controls:ColorSwatchPreview x:Name="SwatchPreview" Height="34" Margin="0,0,0,9"/>
-                            <Button x:Name="CompareButton" Style="{StaticResource PillButton}" Height="32"
-                                    PreviewMouseLeftButtonDown="CompareButton_MouseDown"
-                                    PreviewMouseLeftButtonUp="CompareButton_MouseUp"
-                                    MouseLeave="CompareButton_MouseLeave"/>
+                            <controls:ToneCurveCanvas x:Name="ToneCurve" Height="134"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- Always-Visible Game Detection Panel (Sağ Menü) -->
+                    <!-- Live Swatches -->
                     <Border Grid.Row="1" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
-                            BorderThickness="1" CornerRadius="10" Padding="12">
-                        <Grid>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-
-                            <!-- Game Detection Header + Master Auto-Switch Toggle -->
-                            <Grid Grid.Row="0" Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse x:Name="DotGameDetect" Width="6" Height="6" Fill="{StaticResource AccentGreen}" Margin="0,0,7,0"/>
-                                    <TextBlock x:Name="LblSecGameDetect" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}"/>
-                                </StackPanel>
-                                <CheckBox x:Name="ChkGameAutoSwitch" Grid.Column="1" Style="{StaticResource MinimalToggle}"
-                                          VerticalAlignment="Center" Click="SystemToggle_Click"/>
+                            BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="PREVIEW" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="SwatchesStatsBadge" Text="100%" FontSize="10" FontFamily="Consolas"
+                                           Foreground="{StaticResource TextSecondary}" HorizontalAlignment="Right"/>
                             </Grid>
-
-                            <!-- Active Only In-Game Mode Toggle -->
-                            <Grid Grid.Row="1" Margin="0,0,0,9">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="LblOnlyInGames" Grid.Column="0" FontSize="11" Foreground="{StaticResource TextSecondary}"
-                                           VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,10,0"/>
-                                <CheckBox x:Name="ChkOnlyInGames" Grid.Column="1" Style="{StaticResource MinimalToggle}"
-                                          VerticalAlignment="Center" Click="SystemToggle_Click">
-                                    <CheckBox.LayoutTransform>
-                                        <ScaleTransform ScaleX="0.86" ScaleY="0.86"/>
-                                    </CheckBox.LayoutTransform>
-                                </CheckBox>
-                            </Grid>
-
-                            <!-- Quick Action Buttons: Detect Games | + .exe | Running Window -->
-                            <Grid Grid.Row="2" Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="BtnScanGames" Grid.Column="0" Style="{StaticResource PillButton}" Tag="Active"
-                                        Padding="8,5.5" FontSize="11" Click="ScanInstalledGames_Click" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnBrowseExe" Grid.Column="1" Style="{StaticResource PillButton}"
-                                        Padding="8,5.5" FontSize="11" Click="BrowseGameExe_Click" Margin="0,0,5,0"/>
-                                <Button x:Name="BtnPickRunning" Grid.Column="2" Style="{StaticResource PillButton}"
-                                        Padding="8,5.5" FontSize="11" Click="PickRunningProcess_Click"/>
-                            </Grid>
-
-                            <!-- On-Demand Running Window Picker -->
-                            <ComboBox x:Name="RunningProcessPicker" Grid.Row="3" Style="{StaticResource DarkComboBox}"
-                                      Visibility="Collapsed" Margin="0,0,0,8" SelectionChanged="RunningProcessPicker_SelectionChanged"/>
-
-                            <!-- Detected & Added Games List with Real .exe Icons -->
-                            <ScrollViewer Grid.Row="4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                          Padding="0,0,4,0">
-                                <StackPanel x:Name="RightGamesListPanel"/>
-                            </ScrollViewer>
-                        </Grid>
+                            <controls:ColorSwatchPreview x:Name="SwatchPreview" Height="42"/>
+                        </StackPanel>
                     </Border>
+
+                    <!-- Engine & Live Adaptive Telemetry -->
+                    <Border Grid.Row="2" Background="{StaticResource BgCard}" BorderBrush="{StaticResource BorderSubtle}"
+                            BorderThickness="1" CornerRadius="10" Padding="12" Margin="0,0,0,10" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock x:Name="LblEngTitle" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="0,0,0,10"/>
+
+                            <Grid Margin="0,0,0,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="DotMatrix" Width="6" Height="6" Fill="{StaticResource AccentGreen}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="DWM 5×5 GPU Matrix" FontSize="11.2" Foreground="{StaticResource TextPrimary}"/>
+                                </StackPanel>
+                                <TextBlock Text="0% CPU" FontSize="10" FontFamily="Consolas" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="DotLut" Width="6" Height="6" Fill="{StaticResource AccentGreen}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="16-bit Hardware LUT" FontSize="11.2" Foreground="{StaticResource TextPrimary}"/>
+                                </StackPanel>
+                                <TextBlock Text="256×3" FontSize="10" FontFamily="Consolas" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,7">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="DotAdaptive" Width="6" Height="6" Fill="{StaticResource TextMuted}" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="LblEngAdaptive" FontSize="11.2" Foreground="{StaticResource TextPrimary}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="AdaptiveRightVal" Text="Off" FontSize="10" FontFamily="Consolas" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
+                            </Grid>
+
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="DotDdc" Width="6" Height="6" Fill="{StaticResource TextMuted}" Margin="0,0,8,0"/>
+                                    <TextBlock Text="DDC/CI Monitor" FontSize="11.2" Foreground="{StaticResource TextPrimary}"/>
+                                </StackPanel>
+                                <TextBlock x:Name="DdcMiniLabel" Text="—" FontSize="10" FontFamily="Consolas" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Hold to Compare Original -->
+                    <StackPanel Grid.Row="3">
+                        <Button x:Name="CompareButton" Style="{StaticResource PillButton}" Height="35"
+                                PreviewMouseLeftButtonDown="CompareButton_MouseDown"
+                                PreviewMouseLeftButtonUp="CompareButton_MouseUp"
+                                MouseLeave="CompareButton_MouseLeave"/>
+                        <TextBlock x:Name="LblDoubleClickHint" FontSize="10.5"
+                                   Foreground="{StaticResource TextMuted}" HorizontalAlignment="Center" Margin="0,7,0,0"/>
+                    </StackPanel>
                 </Grid>
             </Grid>
         </Grid>

@@ -18,14 +18,15 @@ public partial class MainWindow : Window
 {
     private readonly AppController _controller;
     private readonly DispatcherTimer _ddcDebounceTimer;
+    private readonly object _ddcQueueSync = new();
+    private bool _ddcWorkerActive;
     private bool _suppressUiEvents;
     private bool _isComparing;
     private bool _closingForTray;
     private uint? _pendingDdcBrightness;
     private uint? _pendingDdcContrast;
-    private DisplayInfo? _selectedDdcDisplay;
+    private List<DisplayInfo> _ddcTargets = [];
 
-    // Live hotkey capture state
     private Action<HotkeyBinding>? _capturingHotkeyCallback;
     private System.Windows.Controls.Button? _capturingButton;
 
@@ -46,7 +47,8 @@ public partial class MainWindow : Window
         _controller = controller;
         InitializeComponent();
 
-        _ddcDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(75) };
+        // Coalesced 110ms debounce so slow monitor I2C buses never get flooded
+        _ddcDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(110) };
         _ddcDebounceTimer.Tick += OnDdcDebounceTick;
 
         ConfigureSliders();
@@ -72,9 +74,10 @@ public partial class MainWindow : Window
     {
         TabColor.IsChecked = index == 0;
         TabChannels.IsChecked = index == 1;
-        TabHotkeys.IsChecked = index == 2;
-        TabDisplay.IsChecked = index == 3;
-        TabSystem.IsChecked = index == 4;
+        TabGames.IsChecked = index == 2;
+        TabHotkeys.IsChecked = index == 3;
+        TabDisplay.IsChecked = index == 4;
+        TabSystem.IsChecked = index == 5;
     }
 
     public void OnDisplaysChanged()
@@ -85,6 +88,18 @@ public partial class MainWindow : Window
         UpdateDiagnostics();
     }
 
+    public void OnAdaptiveDarkTelemetry(double boostPercent, double sceneDarkness)
+    {
+        UpdateVisualPreviews();
+        if (_controller.Settings.Profile.AdaptiveDarkBoost && _controller.ShouldEffectBeActiveNow)
+        {
+            string badge = boostPercent >= 1.0 ? $"+{boostPercent:0}%" : "0%";
+            AdaptiveLiveBadge.Text = $"Auto {badge}";
+            AdaptiveRightVal.Text = badge;
+            DotAdaptive.Fill = (System.Windows.Media.Brush)FindResource("AccentGreen");
+        }
+    }
+
     public void ApplyLocalization()
     {
         _suppressUiEvents = true;
@@ -93,7 +108,6 @@ public partial class MainWindow : Window
             BtnMinimize.ToolTip = Loc.T("minimize_tip");
             BtnClose.ToolTip = Loc.T("close_tip");
 
-            LblPresetSelector.Text = Loc.T("preset_label");
             OpenSavePresetBtn.Content = Loc.T("save_preset");
             BtnConfirmSavePreset.Content = Loc.T("save_btn");
             BtnImportPreset.Content = Loc.T("import");
@@ -104,11 +118,12 @@ public partial class MainWindow : Window
 
             TabColor.Content = Loc.T("tab_color");
             TabChannels.Content = Loc.T("tab_channels");
+            TabGames.Content = Loc.T("tab_games");
             TabHotkeys.Content = Loc.T("tab_hotkeys");
             TabDisplay.Content = Loc.T("tab_display");
             TabSystem.Content = Loc.T("tab_system");
 
-            // Tab 1
+            // Tab 1: Color & Unified Dark-Area Brightening
             LblSecCore.Text = Loc.T("sec_core");
             LblSecCoreHint.Text = Loc.T("sec_core_hint");
             SliderVibrance.Label = Loc.T("sl_vibrance");
@@ -118,12 +133,11 @@ public partial class MainWindow : Window
             SliderGamma.Label = Loc.T("sl_gamma");
 
             LblSecDarkBoost.Text = Loc.T("sec_dark_boost");
+            LblAdaptiveDarkT.Text = Loc.T("adaptive_dark_t");
+            LblAdaptiveDarkS.Text = Loc.T("adaptive_dark_s");
+            SliderAdaptiveMax.Label = Loc.T("sl_adaptive_max");
             SliderDarkBoost.Label = Loc.T("sl_dark_boost");
             SliderDarkRange.Label = Loc.T("sl_dark_range");
-            SliderNightVis.Label = Loc.T("sl_night_vis");
-
-            LblSecHkModes.Text = Loc.T("sec_hk_modes");
-            LblSecHkActions.Text = Loc.T("sec_hk_actions");
 
             LblSecWb.Text = Loc.T("sec_wb");
             SliderTemperature.Label = Loc.T("sl_temp");
@@ -131,9 +145,8 @@ public partial class MainWindow : Window
             SliderTint.Label = Loc.T("sl_tint");
             SliderBlueLight.Label = Loc.T("sl_bluelight");
 
-            // Tab 2
+            // Tab 2: RGB & Curve
             LblSecLutCurve.Text = Loc.T("sec_lut_curve");
-            SliderShadowBoost.Label = Loc.T("sl_shadow");
             SliderSCurve.Label = Loc.T("sl_scurve");
             SliderBlackLevel.Label = Loc.T("sl_black");
             SliderWhiteLevel.Label = Loc.T("sl_white");
@@ -153,7 +166,22 @@ public partial class MainWindow : Window
             SliderGreenOffset.Label = Loc.T("sl_g_off");
             SliderBlueOffset.Label = Loc.T("sl_b_off");
 
-            // Tab 3: Display
+            // Tab 3: Games
+            LblSecGameDetect.Text = Loc.T("sec_game_detect");
+            LblGameAutoT.Text = Loc.T("game_auto_t");
+            LblGameAutoS.Text = Loc.T("game_auto_s");
+            LblOnlyInGames.Text = Loc.T("only_in_games");
+            LblOnlyInGamesS.Text = Loc.T("only_in_games_s");
+            BtnScanGames.Content = Loc.T("detect_games_btn");
+            BtnBrowseExe.Content = Loc.T("add_exe_btn");
+            BtnPickRunning.Content = Loc.T("pick_win_btn");
+            LblSecDetectedGames.Text = Loc.T("sec_detected_games");
+
+            // Tab 4: Hotkeys
+            LblSecHkModes.Text = Loc.T("sec_hk_modes");
+            LblSecHkActions.Text = Loc.T("sec_hk_actions");
+
+            // Tab 5: Display
             LblSecMonitor.Text = Loc.T("sec_monitor");
             BtnRefreshDisplays.Content = Loc.T("refresh");
             LblMonitorNote.Text = Loc.T("monitor_note");
@@ -163,7 +191,7 @@ public partial class MainWindow : Window
             LblSecFilters.Text = Loc.T("sec_filters");
             BuildFilterModeButtons();
 
-            // Tab 4: Settings
+            // Tab 6: Settings & Auto Updates
             LblSecSys.Text = Loc.T("sec_sys");
             LblLangT.Text = Loc.T("lang_title");
             LblLangS.Text = Loc.T("lang_sub");
@@ -184,7 +212,6 @@ public partial class MainWindow : Window
             LblSecDiag.Text = Loc.T("sec_diag");
             BtnTrimMem.Content = Loc.T("trim_mem");
 
-            // Auto Updates Card & Banner
             LblSecUpdates.Text = Loc.T("sec_updates");
             BtnCheckUpdates.Content = Loc.T("upd_check_btn");
             BtnUpdateNow.Content = Loc.T("upd_install_btn");
@@ -198,12 +225,10 @@ public partial class MainWindow : Window
 
             // Right Panel
             LblCardCurve.Text = Loc.T("card_curve");
+            LblEngTitle.Text = Loc.T("eng_title");
+            LblEngAdaptive.Text = Loc.T("eng_adaptive");
             CompareButton.Content = _isComparing ? Loc.T("showing_original") : Loc.T("hold_compare");
-            LblSecGameDetect.Text = Loc.T("sec_game_detect");
-            LblOnlyInGames.Text = Loc.T("only_in_games");
-            BtnScanGames.Content = Loc.T("detect_games_btn");
-            BtnBrowseExe.Content = Loc.T("add_exe_btn");
-            BtnPickRunning.Content = Loc.T("pick_win_btn");
+            LblDoubleClickHint.Text = Loc.T("double_click_hint");
 
             PopulateMonitors(queryDdc: false);
         }
@@ -220,7 +245,6 @@ public partial class MainWindow : Window
 
         int selectedIdx = 0;
         string current = _controller.Settings.Language ?? "auto";
-
         for (int i = 0; i < Loc.SupportedLanguages.Length; i++)
         {
             var (code, nativeName) = Loc.SupportedLanguages[i];
@@ -242,15 +266,16 @@ public partial class MainWindow : Window
         SliderBrightness.ValueFormatter = v => v > 0 ? $"+{v:0}%" : $"{v:0}%";
         SliderContrast.ValueFormatter = v => $"{v:0}%";
         SliderGamma.ValueFormatter = v => $"{v:0.00}";
+
+        SliderAdaptiveMax.ValueFormatter = v => $"{v:0}%";
         SliderDarkBoost.ValueFormatter = v => $"{v:0}%";
         SliderDarkRange.ValueFormatter = v => $"{v:0}%";
-        SliderNightVis.ValueFormatter = v => $"{v:0}%";
+
         SliderTemperature.ValueFormatter = v => $"{v:0}K";
         SliderHue.ValueFormatter = v => v > 0 ? $"+{v:0}°" : $"{v:0}°";
         SliderTint.ValueFormatter = v => v > 0 ? $"+{v:0}" : $"{v:0}";
         SliderBlueLight.ValueFormatter = v => $"{v:0}%";
 
-        SliderShadowBoost.ValueFormatter = v => v > 0 ? $"+{v:0}" : $"{v:0}";
         SliderSCurve.ValueFormatter = v => v > 0 ? $"+{v:0}" : $"{v:0}";
         SliderBlackLevel.ValueFormatter = v => v > 0 ? $"+{v:0}%" : $"{v:0}%";
         SliderWhiteLevel.ValueFormatter = v => $"{v:0}%";
@@ -284,15 +309,16 @@ public partial class MainWindow : Window
         SliderBrightness.ValueChanged += v => MutateProfile(p => p.Brightness = v);
         SliderContrast.ValueChanged += v => MutateProfile(p => p.Contrast = v);
         SliderGamma.ValueChanged += v => MutateProfile(p => p.Gamma = v);
+
+        SliderAdaptiveMax.ValueChanged += v => MutateProfile(p => p.AdaptiveDarkMax = v);
         SliderDarkBoost.ValueChanged += v => MutateProfile(p => p.DarkAreaBoost = v);
         SliderDarkRange.ValueChanged += v => MutateProfile(p => p.DarkAreaRange = v);
-        SliderNightVis.ValueChanged += v => MutateProfile(p => p.NightVisibility = v);
+
         SliderTemperature.ValueChanged += v => MutateProfile(p => p.TemperatureKelvin = v);
         SliderHue.ValueChanged += v => MutateProfile(p => p.Hue = v);
         SliderTint.ValueChanged += v => MutateProfile(p => p.Tint = v);
         SliderBlueLight.ValueChanged += v => MutateProfile(p => p.BlueLightFilter = v);
 
-        SliderShadowBoost.ValueChanged += v => MutateProfile(p => p.ShadowBoost = v);
         SliderSCurve.ValueChanged += v => MutateProfile(p => p.SCurveContrast = v);
         SliderBlackLevel.ValueChanged += v => MutateProfile(p => p.BlackLevel = v);
         SliderWhiteLevel.ValueChanged += v => MutateProfile(p => p.WhiteLevel = v);
@@ -312,14 +338,14 @@ public partial class MainWindow : Window
         SliderDdcBrightness.ValueChanged += v =>
         {
             if (_suppressUiEvents) return;
-            _pendingDdcBrightness = (uint)Math.Round(v);
+            lock (_ddcQueueSync) { _pendingDdcBrightness = (uint)Math.Round(v); }
             _ddcDebounceTimer.Stop();
             _ddcDebounceTimer.Start();
         };
         SliderDdcContrast.ValueChanged += v =>
         {
             if (_suppressUiEvents) return;
-            _pendingDdcContrast = (uint)Math.Round(v);
+            lock (_ddcQueueSync) { _pendingDdcContrast = (uint)Math.Round(v); }
             _ddcDebounceTimer.Stop();
             _ddcDebounceTimer.Start();
         };
@@ -344,7 +370,7 @@ public partial class MainWindow : Window
             {
                 EditingGameBanner.Visibility = Visibility.Visible;
                 EditingGameBannerText.Text = $"{Loc.T("editing_banner")}: {_controller.EditingGameRule.GameName}";
-                var ico = GameScannerService.GetGameIcon(_controller.EditingGameRule.ExecutablePath);
+                var ico = GameScannerService.GetGameIcon(_controller.EditingGameRule);
                 if (ico is not null)
                 {
                     EditingGameIcon.Source = ico;
@@ -367,15 +393,19 @@ public partial class MainWindow : Window
             SliderBrightness.SetValueSilent(p.Brightness);
             SliderContrast.SetValueSilent(p.Contrast);
             SliderGamma.SetValueSilent(p.Gamma);
+
+            ChkAdaptiveDark.IsChecked = p.AdaptiveDarkBoost;
+            SliderAdaptiveMax.SetValueSilent(p.AdaptiveDarkMax);
+            SliderAdaptiveMax.IsEnabled = p.AdaptiveDarkBoost;
+            SliderAdaptiveMax.Opacity = p.AdaptiveDarkBoost ? 1.0 : 0.45;
             SliderDarkBoost.SetValueSilent(p.DarkAreaBoost);
             SliderDarkRange.SetValueSilent(p.DarkAreaRange);
-            SliderNightVis.SetValueSilent(p.NightVisibility);
+
             SliderTemperature.SetValueSilent(p.TemperatureKelvin);
             SliderHue.SetValueSilent(p.Hue);
             SliderTint.SetValueSilent(p.Tint);
             SliderBlueLight.SetValueSilent(p.BlueLightFilter);
 
-            SliderShadowBoost.SetValueSilent(p.ShadowBoost);
             SliderSCurve.SetValueSilent(p.SCurveContrast);
             SliderBlackLevel.SetValueSilent(p.BlackLevel);
             SliderWhiteLevel.SetValueSilent(p.WhiteLevel);
@@ -403,9 +433,6 @@ public partial class MainWindow : Window
             ChkGameAutoSwitch.IsChecked = settings.GameAutoSwitchEnabled;
             ChkOnlyInGames.IsChecked = settings.OnlyActiveInGames;
             ChkGameOsd.IsChecked = settings.ShowGameOsdToast;
-
-            DotGameDetect.Fill = (System.Windows.Media.Brush)FindResource(
-                (settings.GameAutoSwitchEnabled || settings.OnlyActiveInGames) ? "AccentGreen" : "TextMuted");
 
             RebuildPresetCombo();
             UpdateFilterModeHighlights(p.FilterMode);
@@ -442,18 +469,19 @@ public partial class MainWindow : Window
 
     public void RebuildGamesPanel()
     {
-        RightGamesListPanel.Children.Clear();
+        GamesListPanel.Children.Clear();
         var rules = _controller.Settings.GameRules;
+        GameCountBadge.Text = $"{rules.Count}";
 
         if (rules.Count == 0)
         {
-            RightGamesListPanel.Children.Add(new TextBlock
+            GamesListPanel.Children.Add(new TextBlock
             {
                 Text = Loc.T("game_none_yet"),
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = (System.Windows.Media.Brush)FindResource("TextMuted"),
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(4, 14, 4, 0)
+                Margin = new Thickness(2, 10, 2, 4)
             });
             return;
         }
@@ -469,8 +497,8 @@ public partial class MainWindow : Window
                 BorderBrush = (System.Windows.Media.Brush)FindResource(hasConfig && captured.Enabled ? "BorderStrong" : "BorderSubtle"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(9, 7, 7, 7),
-                Margin = new Thickness(0, 0, 0, 6)
+                Padding = new Thickness(12, 9, 10, 9),
+                Margin = new Thickness(0, 0, 0, 7)
             };
 
             var grid = new Grid();
@@ -478,31 +506,34 @@ public partial class MainWindow : Window
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            // Column 0: Real Extracted Game .exe Icon
-            var iconSrc = GameScannerService.GetGameIcon(captured.ExecutablePath);
+            // Column 0: 32x32 Official Steam/Epic or High-Res .exe Icon
+            var iconSrc = GameScannerService.GetGameIcon(captured);
             UIElement iconVisual = iconSrc is not null
-                ? new System.Windows.Controls.Image
+                ? new Border
                 {
-                    Source = iconSrc,
-                    Width = 24,
-                    Height = 24,
+                    Width = 34,
+                    Height = 34,
+                    CornerRadius = new CornerRadius(7),
+                    ClipToBounds = true,
+                    Background = (System.Windows.Media.Brush)FindResource("BgCard"),
+                    Margin = new Thickness(0, 0, 12, 0),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 9, 0)
+                    Child = new System.Windows.Controls.Image { Source = iconSrc, Stretch = Stretch.UniformToFill }
                 }
                 : new Border
                 {
-                    Width = 24,
-                    Height = 24,
-                    CornerRadius = new CornerRadius(6),
+                    Width = 34,
+                    Height = 34,
+                    CornerRadius = new CornerRadius(7),
                     Background = (System.Windows.Media.Brush)FindResource("BgCard"),
                     BorderBrush = (System.Windows.Media.Brush)FindResource("BorderSubtle"),
                     BorderThickness = new Thickness(1),
-                    Margin = new Thickness(0, 0, 9, 0),
+                    Margin = new Thickness(0, 0, 12, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock
                     {
                         Text = captured.GameName.Length > 0 ? captured.GameName[..1].ToUpperInvariant() : "G",
-                        FontSize = 11,
+                        FontSize = 13,
                         FontWeight = FontWeights.SemiBold,
                         Foreground = (System.Windows.Media.Brush)FindResource("TextSecondary"),
                         HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
@@ -511,32 +542,54 @@ public partial class MainWindow : Window
                 };
             Grid.SetColumn(iconVisual, 0);
 
-            // Column 1: Game Name + Status
-            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            textStack.Children.Add(new TextBlock
+            // Column 1: Name + Source Pill + Profile Status
+            var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+            var titleRow = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+            titleRow.Children.Add(new TextBlock
             {
                 Text = captured.GameName,
-                FontSize = 11.8,
+                FontSize = 12.8,
                 FontWeight = FontWeights.Medium,
                 Foreground = (System.Windows.Media.Brush)FindResource("TextPrimary"),
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
+            if (!string.IsNullOrWhiteSpace(captured.Source))
+            {
+                titleRow.Children.Add(new Border
+                {
+                    Background = (System.Windows.Media.Brush)FindResource("BgCard"),
+                    BorderBrush = (System.Windows.Media.Brush)FindResource("BorderSubtle"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(4),
+                    Padding = new Thickness(6, 1, 6, 1),
+                    Margin = new Thickness(8, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock
+                    {
+                        Text = captured.Source,
+                        FontSize = 9.5,
+                        Foreground = (System.Windows.Media.Brush)FindResource("TextMuted")
+                    }
+                });
+            }
+            textStack.Children.Add(titleRow);
 
             string subText = hasConfig && captured.CustomProfile is not null
-                ? $"{captured.CustomProfile.DigitalVibrance:0}% · γ {captured.CustomProfile.Gamma:0.00}"
-                : $"{captured.Source} · {Loc.T("game_not_configured")}";
+                ? $"{captured.ProcessName} · Vibrance {captured.CustomProfile.DigitalVibrance:0}% · Dark {captured.CustomProfile.DarkAreaBoost:0}% · γ {captured.CustomProfile.Gamma:0.00}"
+                : $"{captured.ProcessName} · {Loc.T("game_not_configured")}";
 
             textStack.Children.Add(new TextBlock
             {
                 Text = subText,
-                FontSize = 10,
-                FontFamily = new System.Windows.Media.FontFamily(hasConfig ? "Consolas" : "Segoe UI"),
+                FontSize = 10.5,
+                FontFamily = new System.Windows.Media.FontFamily("Consolas"),
                 Foreground = (System.Windows.Media.Brush)FindResource(hasConfig && captured.Enabled ? "AccentGreen" : "TextMuted"),
-                TextTrimming = TextTrimming.CharacterEllipsis
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 2, 0, 0)
             });
             Grid.SetColumn(textStack, 1);
 
-            // Column 2: Tune Button + Compact Active Switch (only if configured) + Remove
+            // Column 2: Tune + Toggle + Remove
             var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
             var tuneBtn = new System.Windows.Controls.Button
@@ -544,9 +597,9 @@ public partial class MainWindow : Window
                 Style = (Style)FindResource("PillButton"),
                 Content = Loc.T("btn_tune"),
                 Tag = hasConfig ? "Active" : null,
-                Padding = new Thickness(8, 4, 8, 4),
-                FontSize = 10.5,
-                Margin = new Thickness(0, 0, 3, 0)
+                Padding = new Thickness(11, 5, 11, 5),
+                FontSize = 11.2,
+                Margin = new Thickness(0, 0, 8, 0)
             };
             tuneBtn.Click += (_, _) =>
             {
@@ -562,9 +615,7 @@ public partial class MainWindow : Window
                     Style = (Style)FindResource("MinimalToggle"),
                     IsChecked = captured.Enabled,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(3, 0, 2, 0),
-                    RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
-                    LayoutTransform = new System.Windows.Media.ScaleTransform(0.82, 0.82)
+                    Margin = new Thickness(0, 0, 6, 0)
                 };
                 enChk.Click += (_, _) =>
                 {
@@ -578,9 +629,9 @@ public partial class MainWindow : Window
             var delBtn = new System.Windows.Controls.Button
             {
                 Style = (Style)FindResource("ChromeIconButton"),
-                Width = 22,
-                Height = 22,
-                FontSize = 10,
+                Width = 26,
+                Height = 26,
+                FontSize = 11,
                 Content = "✕"
             };
             delBtn.Click += (_, _) =>
@@ -596,8 +647,21 @@ public partial class MainWindow : Window
             grid.Children.Add(textStack);
             grid.Children.Add(actions);
             card.Child = grid;
-            RightGamesListPanel.Children.Add(card);
+            GamesListPanel.Children.Add(card);
         }
+    }
+
+    private void AdaptiveDarkToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        bool on = ChkAdaptiveDark.IsChecked == true;
+        _controller.Settings.Profile.AdaptiveDarkBoost = on;
+        SliderAdaptiveMax.IsEnabled = on;
+        SliderAdaptiveMax.Opacity = on ? 1.0 : 0.45;
+        if (_controller.EditingGameRule is null)
+            _controller.Settings.ActivePresetName = Loc.T("custom");
+        _controller.ApplyAndScheduleSave();
+        UpdateVisualPreviews();
     }
 
     private void MutateProfile(Action<ColorProfile> mutator)
@@ -616,12 +680,31 @@ public partial class MainWindow : Window
     private void UpdateVisualPreviews()
     {
         var p = _controller.Settings.Profile;
-        bool active = _controller.Settings.IsEnabled && !_isComparing;
+        bool active = _controller.ShouldEffectBeActiveNow && !_isComparing;
+        double liveExtra = active && p.AdaptiveDarkBoost ? _controller.LiveAdaptiveBoost : 0.0;
 
-        var (r, g, b) = GammaRampBuilder.BuildNormalizedCurves(p);
+        var (r, g, b) = GammaRampBuilder.BuildNormalizedCurves(p, liveExtra);
         ToneCurve.UpdateCurves(r, g, b);
-        CurveStatsBadge.Text = $"{p.DigitalVibrance:0}% · γ {p.Gamma:0.00}";
+        CurveStatsBadge.Text = $"γ {p.Gamma:0.00}";
+        SwatchesStatsBadge.Text = $"{p.DigitalVibrance:0}%";
         SwatchPreview.UpdatePreview(p, active);
+
+        DotMatrix.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.MagnificationReady && active ? "AccentGreen" : "TextMuted");
+        DotLut.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.LastLutApplied && active ? "AccentGreen" : "TextMuted");
+
+        if (p.AdaptiveDarkBoost && active)
+        {
+            DotAdaptive.Fill = (System.Windows.Media.Brush)FindResource("AccentGreen");
+            string val = liveExtra >= 1.0 ? $"+{liveExtra:0}%" : "0%";
+            AdaptiveLiveBadge.Text = $"Auto {val}";
+            AdaptiveRightVal.Text = val;
+        }
+        else
+        {
+            DotAdaptive.Fill = (System.Windows.Media.Brush)FindResource("TextMuted");
+            AdaptiveLiveBadge.Text = "";
+            AdaptiveRightVal.Text = Loc.T("bypass");
+        }
     }
 
     private void BuildFilterModeButtons()
@@ -634,6 +717,7 @@ public partial class MainWindow : Window
             {
                 Style = (Style)FindResource("PillButton"),
                 Content = Loc.T(locKey),
+                Padding = new Thickness(12, 6, 12, 6),
                 Margin = new Thickness(0, 0, 8, 8),
                 DataContext = capturedMode
             };
@@ -677,54 +761,76 @@ public partial class MainWindow : Window
         MonitorCombo.SelectedIndex = selectedIndex;
         if (queryDdc)
         {
-            var ddcTarget = selectedIndex > 0 ? displays[selectedIndex - 1] : displays.FirstOrDefault();
-            QueryDdcAsync(ddcTarget);
+            var targets = selectedIndex > 0
+                ? new List<DisplayInfo> { displays[selectedIndex - 1] }
+                : displays.ToList();
+            QueryDdcAsync(targets);
         }
     }
 
-    private void QueryDdcAsync(DisplayInfo? display)
+    private void QueryDdcAsync(List<DisplayInfo> targets)
     {
-        _selectedDdcDisplay = display;
-        if (display is null)
+        _ddcTargets = targets;
+        if (targets.Count == 0)
         {
             DdcStatusText.Text = "—";
+            DdcMiniLabel.Text = "—";
+            DotDdc.Fill = (System.Windows.Media.Brush)FindResource("TextMuted");
             DdcSlidersPanel.IsEnabled = false;
             DdcSlidersPanel.Opacity = 0.45;
             return;
         }
 
         DdcStatusText.Text = Loc.T("ddc_query");
-        _ = Task.Run(() => _controller.Engine.QueryMonitorDdcCi(display)).ContinueWith(t =>
+        _ = Task.Run(() =>
+        {
+            var supported = new List<(DisplayInfo Display, DdcCiCapabilities Caps)>();
+            foreach (var d in targets)
+            {
+                var caps = _controller.Engine.QueryMonitorDdcCi(d);
+                if (caps.Supported) supported.Add((d, caps));
+            }
+            return supported;
+        }).ContinueWith(t =>
         {
             Dispatcher.Invoke(() =>
             {
-                if (!ReferenceEquals(_selectedDdcDisplay, display)) return;
-                var caps = t.Result;
-                if (caps.Supported)
+                if (!ReferenceEquals(_ddcTargets, targets)) return;
+                var supported = t.Result;
+                if (supported.Count > 0)
                 {
-                    _suppressUiEvents = true;
-                    SliderDdcBrightness.Minimum = caps.BrightnessMin;
-                    SliderDdcBrightness.Maximum = caps.BrightnessMax;
-                    SliderDdcBrightness.DefaultValue = caps.BrightnessCurrent;
-                    SliderDdcBrightness.SetValueSilent(caps.BrightnessCurrent);
-                    SliderDdcBrightness.IsEnabled = caps.SupportsBrightness;
+                    // Only write to monitors that actually responded to DDC/CI
+                    _ddcTargets = supported.Select(x => x.Display).ToList();
+                    var first = supported[0];
 
-                    SliderDdcContrast.Minimum = caps.ContrastMin;
-                    SliderDdcContrast.Maximum = caps.ContrastMax;
-                    SliderDdcContrast.DefaultValue = caps.ContrastCurrent;
-                    SliderDdcContrast.SetValueSilent(caps.ContrastCurrent);
-                    SliderDdcContrast.IsEnabled = caps.SupportsContrast;
+                    _suppressUiEvents = true;
+                    SliderDdcBrightness.Minimum = first.Caps.BrightnessMin;
+                    SliderDdcBrightness.Maximum = first.Caps.BrightnessMax;
+                    SliderDdcBrightness.DefaultValue = first.Caps.BrightnessCurrent;
+                    SliderDdcBrightness.SetValueSilent(first.Caps.BrightnessCurrent);
+                    SliderDdcBrightness.IsEnabled = first.Caps.SupportsBrightness;
+
+                    SliderDdcContrast.Minimum = first.Caps.ContrastMin;
+                    SliderDdcContrast.Maximum = first.Caps.ContrastMax;
+                    SliderDdcContrast.DefaultValue = first.Caps.ContrastCurrent;
+                    SliderDdcContrast.SetValueSilent(first.Caps.ContrastCurrent);
+                    SliderDdcContrast.IsEnabled = first.Caps.SupportsContrast;
                     _suppressUiEvents = false;
 
                     DdcSlidersPanel.IsEnabled = true;
                     DdcSlidersPanel.Opacity = 1.0;
-                    DdcStatusText.Text = $"{Loc.T("ddc_connected")} ({display.FriendlyName})";
+                    string names = string.Join(", ", supported.Select(s => s.Display.FriendlyName));
+                    DdcStatusText.Text = $"{Loc.T("ddc_connected")} ({names})";
+                    DdcMiniLabel.Text = $"{supported.Count} OK";
+                    DotDdc.Fill = (System.Windows.Media.Brush)FindResource("AccentGreen");
                 }
                 else
                 {
                     DdcSlidersPanel.IsEnabled = false;
                     DdcSlidersPanel.Opacity = 0.45;
                     DdcStatusText.Text = Loc.T("ddc_unsupported");
+                    DdcMiniLabel.Text = "—";
+                    DotDdc.Fill = (System.Windows.Media.Brush)FindResource("TextMuted");
                 }
             });
         });
@@ -733,18 +839,54 @@ public partial class MainWindow : Window
     private void OnDdcDebounceTick(object? sender, EventArgs e)
     {
         _ddcDebounceTimer.Stop();
-        var target = _selectedDdcDisplay;
-        if (target is null) return;
+        StartCoalescedDdcWorker();
+    }
 
-        var b = _pendingDdcBrightness;
-        var c = _pendingDdcContrast;
-        _pendingDdcBrightness = null;
-        _pendingDdcContrast = null;
+    /// <summary>
+    /// Single serialized worker ensuring latest slider values reach monitor I2C cleanly with zero race conditions.
+    /// </summary>
+    private void StartCoalescedDdcWorker()
+    {
+        lock (_ddcQueueSync)
+        {
+            if (_ddcWorkerActive) return;
+            _ddcWorkerActive = true;
+        }
 
         _ = Task.Run(() =>
         {
-            if (b.HasValue) _controller.Engine.SetMonitorHardwareBrightness(target, b.Value);
-            if (c.HasValue) _controller.Engine.SetMonitorHardwareContrast(target, c.Value);
+            try
+            {
+                while (true)
+                {
+                    uint? b;
+                    uint? c;
+                    List<DisplayInfo> targets;
+                    lock (_ddcQueueSync)
+                    {
+                        b = _pendingDdcBrightness;
+                        c = _pendingDdcContrast;
+                        _pendingDdcBrightness = null;
+                        _pendingDdcContrast = null;
+                        targets = _ddcTargets.ToList();
+                        if (!b.HasValue && !c.HasValue)
+                        {
+                            _ddcWorkerActive = false;
+                            return;
+                        }
+                    }
+
+                    foreach (var d in targets)
+                    {
+                        if (b.HasValue) _controller.Engine.SetMonitorHardwareBrightness(d, b.Value);
+                        if (c.HasValue) _controller.Engine.SetMonitorHardwareContrast(d, c.Value);
+                    }
+                }
+            }
+            catch
+            {
+                lock (_ddcQueueSync) { _ddcWorkerActive = false; }
+            }
         });
     }
 
@@ -752,7 +894,7 @@ public partial class MainWindow : Window
     {
         var gpu = _controller.Engine.PrimaryGpu;
         DiagGpuText.Text = $"GPU: {gpu.Name} ({gpu.Vendor}" + (gpu.DedicatedVideoMemoryMb > 0 ? $" · {gpu.DedicatedVideoMemoryMb} MB VRAM)" : ")");
-        DiagApisText.Text = $"API: DWM 5×5 GPU Matrix (0–300%) · GDI 16-bit LUT · DXVA2 DDC/CI · WinEvent Hook · {_controller.Engine.Displays.Count} Display(s)";
+        DiagApisText.Text = $"API: DWM 5×5 GPU Matrix (0–300%) · GDI 16-bit LUT · Serialized DDC/CI · WinEvent Hook · {_controller.Engine.Displays.Count} Display(s)";
 
         using var proc = Process.GetCurrentProcess();
         double mb = proc.WorkingSet64 / (1024.0 * 1024.0);
@@ -803,6 +945,7 @@ public partial class MainWindow : Window
 
         UIElement activePanel =
             TabChannels.IsChecked == true ? PanelChannels :
+            TabGames.IsChecked == true ? PanelGames :
             TabHotkeys.IsChecked == true ? PanelHotkeys :
             TabDisplay.IsChecked == true ? PanelDisplay :
             TabSystem.IsChecked == true ? PanelSystem :
@@ -810,16 +953,28 @@ public partial class MainWindow : Window
 
         PanelColor.Visibility = ReferenceEquals(activePanel, PanelColor) ? Visibility.Visible : Visibility.Collapsed;
         PanelChannels.Visibility = ReferenceEquals(activePanel, PanelChannels) ? Visibility.Visible : Visibility.Collapsed;
+        PanelGames.Visibility = ReferenceEquals(activePanel, PanelGames) ? Visibility.Visible : Visibility.Collapsed;
         PanelHotkeys.Visibility = ReferenceEquals(activePanel, PanelHotkeys) ? Visibility.Visible : Visibility.Collapsed;
         PanelDisplay.Visibility = ReferenceEquals(activePanel, PanelDisplay) ? Visibility.Visible : Visibility.Collapsed;
         PanelSystem.Visibility = ReferenceEquals(activePanel, PanelSystem) ? Visibility.Visible : Visibility.Collapsed;
 
         AnimatePanelEntrance(activePanel);
 
-        if (TabSystem.IsChecked == true)
-            UpdateDiagnostics();
-        else if (TabHotkeys.IsChecked == true)
-            RebuildHotkeysPanel();
+        if (TabSystem.IsChecked == true) UpdateDiagnostics();
+        else if (TabHotkeys.IsChecked == true) RebuildHotkeysPanel();
+        else if (TabGames.IsChecked == true) RebuildGamesPanel();
+    }
+
+    private static void AnimatePanelEntrance(UIElement element)
+    {
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var fade = new DoubleAnimation(0.4, 1.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease };
+        var slide = new DoubleAnimation(5.0, 0.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease };
+
+        var tt = element.RenderTransform as TranslateTransform ?? new TranslateTransform();
+        element.RenderTransform = tt;
+        element.BeginAnimation(OpacityProperty, fade);
+        tt.BeginAnimation(TranslateTransform.YProperty, slide);
     }
 
     public void RebuildHotkeysPanel()
@@ -832,7 +987,6 @@ public partial class MainWindow : Window
 
         var s = _controller.Settings;
 
-        // 1. User's Own Saved Profiles (+ Default) for custom keybind switching
         var defaultPreset = PresetLibrary.GetBuiltInPresets()[0];
         var customProfileList = new List<NamedPreset> { defaultPreset };
         customProfileList.AddRange(s.CustomPresets);
@@ -868,7 +1022,6 @@ public partial class MainWindow : Window
                 }));
         }
 
-        // 2. Core Action Hotkeys
         var actionRows = new (string Label, Func<HotkeyBinding> Getter, Action<HotkeyBinding> Setter)[]
         {
             (Loc.T("hk_toggle"), () => s.HotkeyToggleActive, b => s.HotkeyToggleActive = b),
@@ -997,7 +1150,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Wait until an actual non-modifier key is pressed
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin)
         {
             e.Handled = true;
@@ -1020,18 +1172,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void AnimatePanelEntrance(UIElement element)
-    {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        var fade = new DoubleAnimation(0.35, 1.0, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease };
-        var slide = new DoubleAnimation(6.0, 0.0, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease };
-
-        var tt = element.RenderTransform as TranslateTransform ?? new TranslateTransform();
-        element.RenderTransform = tt;
-        element.BeginAnimation(OpacityProperty, fade);
-        tt.BeginAnimation(TranslateTransform.YProperty, slide);
-    }
-
     private void PresetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents) return;
@@ -1042,8 +1182,17 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveGameCustom_Click(object sender, RoutedEventArgs e) => _controller.CommitEditGameCustomProfile();
-    private void CancelGameCustom_Click(object sender, RoutedEventArgs e) => _controller.CancelEditGameCustomProfile();
+    private void SaveGameCustom_Click(object sender, RoutedEventArgs e)
+    {
+        _controller.CommitEditGameCustomProfile();
+        SelectTab(2);
+    }
+
+    private void CancelGameCustom_Click(object sender, RoutedEventArgs e)
+    {
+        _controller.CancelEditGameCustomProfile();
+        SelectTab(2);
+    }
 
     private void ScanInstalledGames_Click(object sender, RoutedEventArgs e)
     {
@@ -1188,7 +1337,10 @@ public partial class MainWindow : Window
             var display = item.Tag as DisplayInfo;
             _controller.Settings.TargetDisplayDevice = display?.DeviceName;
             _controller.ApplyAndScheduleSave();
-            QueryDdcAsync(display ?? _controller.Engine.Displays.FirstOrDefault());
+            var targets = display is not null
+                ? new List<DisplayInfo> { display }
+                : _controller.Engine.Displays.ToList();
+            QueryDdcAsync(targets);
         }
     }
 
@@ -1214,8 +1366,6 @@ public partial class MainWindow : Window
         s.OnlyActiveInGames = ChkOnlyInGames.IsChecked == true;
         s.ShowGameOsdToast = ChkGameOsd.IsChecked == true;
 
-        DotGameDetect.Fill = (System.Windows.Media.Brush)FindResource(
-            (s.GameAutoSwitchEnabled || s.OnlyActiveInGames) ? "AccentGreen" : "TextMuted");
         _controller.ApplySystemSettings();
         SyncFromController();
     }
@@ -1277,10 +1427,8 @@ public partial class MainWindow : Window
         await _controller.DownloadAndApplyUpdateAsync();
     }
 
-    private void DismissUpdateBanner_Click(object sender, RoutedEventArgs e)
-    {
+    private void DismissUpdateBanner_Click(object sender, RoutedEventArgs e) =>
         UpdateBanner.Visibility = Visibility.Collapsed;
-    }
 
     private void TrimMemory_Click(object sender, RoutedEventArgs e)
     {

@@ -21,6 +21,7 @@ public sealed class AppController : IDisposable
     private readonly SingleInstanceService _singleInstance = new();
     private readonly HotkeyService _hotkeys = new();
     private readonly GameDetectorService _gameDetector = new();
+    private readonly AdaptiveDarkBoostService _adaptiveDark = new();
     private TrayService? _tray;
     private MainWindow? _window;
     private OsdToastWindow? _osdToast;
@@ -42,6 +43,8 @@ public sealed class AppController : IDisposable
     public GameProfileRule? EditingGameRule => _editingGameRule;
     public UpdateCheckResult? AvailableUpdate => _availableUpdate;
     public bool IsUpdating => _isUpdating;
+    public double LiveAdaptiveBoost => _adaptiveDark.CurrentBoostPercent;
+    public double LiveSceneDarkness => _adaptiveDark.CurrentSceneDarkness;
 
     public bool ShouldEffectBeActiveNow =>
         _editingGameRule is not null ||
@@ -76,6 +79,17 @@ public sealed class AppController : IDisposable
 
         Engine.DisplaysChanged += () => _window?.OnDisplaysChanged();
         _gameDetector.ForegroundProcessChanged += proc => _dispatcher.BeginInvoke(() => HandleForegroundProcess(proc));
+        _adaptiveDark.AdaptiveBoostChanged += (boost, darkness) =>
+        {
+            if (!_dispatcher.HasShutdownStarted && !IsExiting)
+            {
+                _dispatcher.BeginInvoke(() =>
+                {
+                    Engine.UpdateAdaptiveLut(boost);
+                    _window?.OnAdaptiveDarkTelemetry(boost, darkness);
+                });
+            }
+        };
     }
 
     public bool TryStart(bool startMinimizedArg)
@@ -238,6 +252,8 @@ public sealed class AppController : IDisposable
             {
                 if (string.IsNullOrWhiteSpace(existing.ExecutablePath) && !string.IsNullOrWhiteSpace(g.ExecutablePath))
                     existing.ExecutablePath = g.ExecutablePath;
+                if (string.IsNullOrWhiteSpace(existing.IconPath) && !string.IsNullOrWhiteSpace(g.IconPath))
+                    existing.IconPath = g.IconPath;
             }
             else
             {
@@ -356,9 +372,16 @@ public sealed class AppController : IDisposable
         _window?.SyncFromController();
     }
 
+    private void SyncAdaptiveDarkEngine()
+    {
+        bool runAdaptive = ShouldEffectBeActiveNow && Settings.Profile.AdaptiveDarkBoost;
+        _adaptiveDark.Configure(runAdaptive, Settings.Profile.AdaptiveDarkMax);
+    }
+
     public void ApplyAndScheduleSave()
     {
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
         RefreshTrayState();
         if (_editingGameRule is null)
         {
@@ -370,7 +393,8 @@ public sealed class AppController : IDisposable
     public void SetEnabled(bool enabled, bool showToast = false)
     {
         Settings.IsEnabled = enabled;
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
         RefreshTrayState();
         SettingsStore.Save(Settings);
         _window?.SyncFromController();
@@ -383,7 +407,7 @@ public sealed class AppController : IDisposable
     }
 
     public void SetComparingOriginal(bool comparing) =>
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, comparingOriginal: comparing);
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, comparingOriginal: comparing, adaptiveExtraBoost: LiveAdaptiveBoost);
 
     public void ApplyPreset(NamedPreset preset, bool showToast = false)
     {
@@ -391,7 +415,8 @@ public sealed class AppController : IDisposable
         if (_editingGameRule is null)
             Settings.ActivePresetName = preset.Name;
         Settings.IsEnabled = true;
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
         RefreshTrayState();
         if (_editingGameRule is null)
             SettingsStore.Save(Settings);
@@ -531,7 +556,8 @@ public sealed class AppController : IDisposable
             _activeAutoGameName = null;
         }
 
-        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice);
+        SyncAdaptiveDarkEngine();
+        Engine.Apply(Settings.Profile, ShouldEffectBeActiveNow, Settings.TargetDisplayDevice, adaptiveExtraBoost: LiveAdaptiveBoost);
         RefreshTrayState();
         if (saveNow) SettingsStore.Save(Settings);
     }
@@ -667,6 +693,7 @@ public sealed class AppController : IDisposable
     {
         _saveDebounceTimer.Stop();
         _lutGuardTimer.Stop();
+        _adaptiveDark.Dispose();
         _gameDetector.Dispose();
         _hotkeys.Dispose();
         _osdToast?.Close();

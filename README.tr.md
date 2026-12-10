@@ -53,7 +53,8 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Parlaklık & Kontrast:** Dengeli parlaklık ve orta nokta eksenli kontrast kontrolü.
 - **Donanım Gama (`0.40 – 2.80`):** Monitör donanımına 256 noktalı 16-bit LUT eğrisi yazar.
 - **Renk Sıcaklığı (`2500K – 10000K`), Hue, Tint & Mavi Işık Filtresi:** Tam beyaz dengesi ve gece konforu.
-- **Karanlık Alan Aydınlatma (Dark Boost / Black Equalizer):** Karanlık alanları (`%0–100`), gölge etki aralığını (`%15–75`) ve gece görüşü taban desteğini (`%0–100`) 16-bit LUT içinde parlamaları patlatmadan aydınlatır.
+- **Otomatik Karanlık Sahne Aydınlatma (Dinamik / Adaptive):** Açılıp kapatılabilen gerçek zamanlı karanlık sahne algılayıcı; oyunda karanlık bölgelere girdiğinizde 16-bit LUT ile gölgeleri otomatik yumuşakça aydınlatır, aydınlık sahnede tekrar `0%`'a iner.
+- **Manuel Karanlık Aydınlatma & Etki Aralığı:** Parlak alanları patlatmadan sabit karanlık alan aydınlatma.
 
 > **İpucu:** Herhangi bir kaydırıcıya **çift tıklayarak** tek tıkla sıfırlayabilir, sağ paneldeki **"Basılı Tut: Orijinal Ekran"** tuşu ile anlık farkı görebilirsiniz.
 
@@ -62,8 +63,8 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 - **Sinematik S-Eğrisi Kontrastı, Siyah/Beyaz Seviyesi:** Kırpma olmadan derin kontrast.
 - **Kanal Bazlı R / G / B Gama, Kazanç ve Ofset:** Kırmızı, Yeşil ve Mavi kanalların bağımsız kalibrasyonu.
 
-### 3. Sağ Panel Oyun Tespiti (Gerçek Oyun İkonları & Sadece Oyun Açıkken Modu)
-- **`Oyunları Tespit Et`:** Bilgisayarınızdaki **Steam**, **Epic Games** ve **Riot Games** oyunlarını gerçek `.exe` ikonlarıyla listeler. Ayrıca **`+ .exe`** veya **`Açık`** tuşuyla istediğiniz uygulamayı ekleyebilirsiniz.
+### 3. Ayrı Oyun Tespiti Sekmesi (`Oyunlar` — Resmi Oyun İkonları & Sadece Oyun Açıkken)
+- **`Oyunları Tespit Et`:** Bilgisayarınızdaki **Steam**, **Epic Games** ve **Riot Games** oyunlarını resmi yüksek çözünürlüklü oyun ikonlarıyla (Steam önbelleği + `.exe` simgesi) tarayıp listeler. Ayrıca **`+ .exe`** veya **`Açık`** tuşuyla istediğiniz uygulamayı ekleyebilirsiniz.
 - **Sadece Oyun Açıkken Aktif Et:** Açık olduğunda masaüstünde orijinal Windows/GPU renkleri korunur; yalnızca ayarladığınız oyun açıldığında renk profili otomatik devreye girer.
 - **Zorla Otomatik Ayar Dayatmaz:** Hiçbir oyuna siz istemeden ayar atanmaz. İstediğiniz oyunun yanındaki **`Ayarla`** butonuna basarak o oyuna özel profilinizi oluşturabilirsiniz.
 

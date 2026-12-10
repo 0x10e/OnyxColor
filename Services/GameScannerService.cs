@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -13,11 +14,32 @@ namespace OnyxColor.Services;
 
 /// <summary>
 /// Discovers installed PC games across Steam, Epic Games, and Riot Games, resolving full .exe paths
-/// so real game icons can be rendered directly in the UI and taskbar tray menu.
-/// Never invents or pre-enables automatic presets — users configure only what they choose.
+/// AND official icons (Steam librarycache icon -> SHGetFileInfo high-res .exe icon -> folder .ico).
 /// </summary>
 public static partial class GameScannerService
 {
+    private const uint SHGFI_ICON = 0x000000100;
+    private const uint SHGFI_LARGEICON = 0x000000000;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEINFO
+    {
+        public IntPtr hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+        public string szTypeName;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, out SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
     private static readonly Dictionary<string, ImageSource?> IconCache = new(StringComparer.OrdinalIgnoreCase);
 
     private static readonly string[] ExcludedSteamNames =
@@ -45,7 +67,7 @@ public static partial class GameScannerService
         "unins", "crash", "report", "redist", "vcredist", "dxsetup", "ue4prereq",
         "ueprereq", "easyanticheat", "battleye", "beclient", "launcher", "updater",
         "setup", "install", "helper", "cefprocess", "webhelper", "vc_redist", "dotnet",
-        "activation", "cleanup", "benchmark", "config", "server", "compiler"
+        "activation", "cleanup", "benchmark", "config", "server", "srcds", "compiler"
     ];
 
     private static readonly Dictionary<string, string> KnownPreferredExes =
@@ -77,7 +99,7 @@ public static partial class GameScannerService
         var found = new List<GameProfileRule>();
         var seenExes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        void TryAdd(string name, string exeFullPath, string source)
+        void TryAdd(string name, string exeFullPath, string? iconPath, string source)
         {
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(exeFullPath)) return;
             string cleanExe = Path.GetFileName(exeFullPath).Trim();
@@ -92,10 +114,11 @@ public static partial class GameScannerService
                     GameName = name.Trim(),
                     ProcessName = cleanExe,
                     ExecutablePath = File.Exists(exeFullPath) ? exeFullPath : string.Empty,
+                    IconPath = !string.IsNullOrWhiteSpace(iconPath) && File.Exists(iconPath) ? iconPath : string.Empty,
                     Source = source,
                     PresetName = string.Empty,
                     UseCustomProfile = false,
-                    Enabled = false // Never force automatic game color presets until the user configures/enables
+                    Enabled = false
                 });
             }
         }
@@ -107,42 +130,108 @@ public static partial class GameScannerService
         return found.OrderBy(g => g.GameName, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public static ImageSource? GetGameIcon(string? exePath)
+    public static ImageSource? GetGameIcon(GameProfileRule rule) =>
+        GetGameIcon(rule.ExecutablePath, rule.IconPath);
+
+    public static ImageSource? GetGameIcon(string? exePath, string? iconPath = null)
     {
-        if (string.IsNullOrWhiteSpace(exePath) || !File.Exists(exePath))
+        string cacheKey = $"{iconPath}|{exePath}";
+        if (string.IsNullOrWhiteSpace(iconPath) && string.IsNullOrWhiteSpace(exePath))
             return null;
 
         lock (IconCache)
         {
-            if (IconCache.TryGetValue(exePath, out var cached))
+            if (IconCache.TryGetValue(cacheKey, out var cached))
                 return cached;
 
-            try
-            {
-                using var icon = Icon.ExtractAssociatedIcon(exePath);
-                if (icon is null)
-                {
-                    IconCache[exePath] = null;
-                    return null;
-                }
+            ImageSource? loaded = null;
 
-                var bmpSource = Imaging.CreateBitmapSourceFromHIcon(
-                    icon.Handle,
-                    Int32Rect.Empty,
-                    BitmapSizeOptions.FromWidthAndHeight(32, 32));
-                bmpSource.Freeze();
-                IconCache[exePath] = bmpSource;
-                return bmpSource;
-            }
-            catch
+            // 1. Prefer official Steam/Epic icon image (.jpg/.png/.ico) when present
+            if (!string.IsNullOrWhiteSpace(iconPath) && File.Exists(iconPath))
             {
-                IconCache[exePath] = null;
-                return null;
+                loaded = TryLoadImageFile(iconPath);
             }
+
+            // 2. High-res Shell icon from the .exe itself via SHGetFileInfo
+            if (loaded is null && !string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+            {
+                loaded = TryExtractExeIcon(exePath);
+            }
+
+            // 3. Fallback: look for an .ico inside the game's root folder
+            if (loaded is null && !string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+            {
+                string? dir = Path.GetDirectoryName(exePath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    var icoFile = Directory.EnumerateFiles(dir, "*.ico").FirstOrDefault();
+                    if (!string.IsNullOrWhiteSpace(icoFile))
+                        loaded = TryLoadImageFile(icoFile);
+                }
+            }
+
+            IconCache[cacheKey] = loaded;
+            return loaded;
         }
     }
 
-    private static void ScanSteam(Action<string, string, string> onFound)
+    private static ImageSource? TryLoadImageFile(string path)
+    {
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = 48;
+            bmp.UriSource = new Uri(path, UriKind.Absolute);
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static ImageSource? TryExtractExeIcon(string exePath)
+    {
+        try
+        {
+            if (SHGetFileInfo(exePath, 0, out var shfi, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_ICON | SHGFI_LARGEICON) != IntPtr.Zero
+                && shfi.hIcon != IntPtr.Zero)
+            {
+                try
+                {
+                    var src = Imaging.CreateBitmapSourceFromHIcon(
+                        shfi.hIcon,
+                        Int32Rect.Empty,
+                        BitmapSizeOptions.FromWidthAndHeight(32, 32));
+                    src.Freeze();
+                    return src;
+                }
+                finally
+                {
+                    DestroyIcon(shfi.hIcon);
+                }
+            }
+
+            using var icon = Icon.ExtractAssociatedIcon(exePath);
+            if (icon is null) return null;
+            var bmpSource = Imaging.CreateBitmapSourceFromHIcon(
+                icon.Handle,
+                Int32Rect.Empty,
+                BitmapSizeOptions.FromWidthAndHeight(32, 32));
+            bmpSource.Freeze();
+            return bmpSource;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void ScanSteam(Action<string, string, string?, string> onFound)
     {
         try
         {
@@ -154,6 +243,7 @@ public static partial class GameScannerService
             if (string.IsNullOrWhiteSpace(steamPath) || !Directory.Exists(steamPath))
                 return;
 
+            string libraryCache = Path.Combine(steamPath, "appcache", "librarycache");
             var libraryPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(steamPath) };
             string vdfPath = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
             if (File.Exists(vdfPath))
@@ -177,6 +267,7 @@ public static partial class GameScannerService
                     try
                     {
                         string content = File.ReadAllText(acf);
+                        string appId = AcfAppIdRegex().Match(content).Groups[1].Value.Trim();
                         string name = AcfNameRegex().Match(content).Groups[1].Value.Trim();
                         string installDir = AcfInstallDirRegex().Match(content).Groups[1].Value.Trim();
                         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(installDir))
@@ -191,10 +282,12 @@ public static partial class GameScannerService
 
                         string? preferred = KnownPreferredExes.TryGetValue(name, out var hintExe) ? hintExe : null;
                         string? bestExePath = FindPrimaryExecutablePath(gameFolder, name, preferred);
-                        if (!string.IsNullOrWhiteSpace(bestExePath))
-                        {
-                            onFound(name, bestExePath, "Steam");
-                        }
+                        if (string.IsNullOrWhiteSpace(bestExePath))
+                            continue;
+
+                        // Look up official Steam icon from Steam's local librarycache!
+                        string? steamIcon = FindSteamCachedIcon(libraryCache, appId);
+                        onFound(name, bestExePath, steamIcon, "Steam");
                     }
                     catch { }
                 }
@@ -203,7 +296,40 @@ public static partial class GameScannerService
         catch { }
     }
 
-    private static void ScanEpic(Action<string, string, string> onFound)
+    private static string? FindSteamCachedIcon(string libraryCacheDir, string appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId) || !Directory.Exists(libraryCacheDir))
+            return null;
+
+        // Newer Steam stores icons in librarycache\<appId>\*.jpg OR flat librarycache\<appId>_icon.jpg
+        string[] flatCandidates =
+        [
+            Path.Combine(libraryCacheDir, $"{appId}_icon.jpg"),
+            Path.Combine(libraryCacheDir, $"{appId}_icon.png")
+        ];
+        foreach (var c in flatCandidates)
+            if (File.Exists(c)) return c;
+
+        string subDir = Path.Combine(libraryCacheDir, appId);
+        if (Directory.Exists(subDir))
+        {
+            // Look for small square icon first (usually 32x32 or 64x64 hash.jpg, excluding header/hero/library_600x900)
+            var smallIcon = Directory.EnumerateFiles(subDir, "*.jpg")
+                .Where(f =>
+                {
+                    string fn = Path.GetFileName(f).ToLowerInvariant();
+                    return !fn.Contains("hero") && !fn.Contains("header") && !fn.Contains("capsule") && !fn.Contains("library_600") && !fn.Contains("logo");
+                })
+                .OrderBy(f => new FileInfo(f).Length)
+                .FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(smallIcon))
+                return smallIcon;
+        }
+
+        return null;
+    }
+
+    private static void ScanEpic(Action<string, string, string?, string> onFound)
     {
         try
         {
@@ -236,7 +362,7 @@ public static partial class GameScannerService
                     }
 
                     if (!string.IsNullOrWhiteSpace(fullExe))
-                        onFound(name, fullExe, "Epic");
+                        onFound(name, fullExe, null, "Epic");
                 }
                 catch { }
             }
@@ -244,7 +370,7 @@ public static partial class GameScannerService
         catch { }
     }
 
-    private static void ScanRiot(Action<string, string, string> onFound)
+    private static void ScanRiot(Action<string, string, string?, string> onFound)
     {
         try
         {
@@ -258,7 +384,7 @@ public static partial class GameScannerService
                 {
                     string? valExe = FindPrimaryExecutablePath(valDir, "VALORANT", "VALORANT-Win64-Shipping.exe")
                         ?? Path.Combine(valDir, "live", "VALORANT.exe");
-                    onFound("VALORANT", valExe, "Riot");
+                    onFound("VALORANT", valExe, null, "Riot");
                 }
 
                 string lolDir = Path.Combine(riotRoot, "League of Legends");
@@ -266,7 +392,7 @@ public static partial class GameScannerService
                 {
                     string? lolExe = FindPrimaryExecutablePath(lolDir, "League of Legends", "League of Legends.exe")
                         ?? Path.Combine(lolDir, "Game", "League of Legends.exe");
-                    onFound("League of Legends", lolExe, "Riot");
+                    onFound("League of Legends", lolExe, null, "Riot");
                 }
             }
         }
@@ -345,6 +471,9 @@ public static partial class GameScannerService
 
     [GeneratedRegex("\"path\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
     private static partial Regex SteamPathRegex();
+
+    [GeneratedRegex("\"appid\"\\s+\"(\\d+)\"", RegexOptions.IgnoreCase)]
+    private static partial Regex AcfAppIdRegex();
 
     [GeneratedRegex("\"name\"\\s+\"([^\"]+)\"", RegexOptions.IgnoreCase)]
     private static partial Regex AcfNameRegex();

@@ -77,10 +77,11 @@ public sealed class ColorProfile
     public double TemperatureKelvin { get; set; } = 6500;  // 2500..10000 K
     public double Tint { get; set; } = 0.0;                // -50..+50
 
-    // Dedicated Dark-Area Brightening (Hardware 16-bit LUT Shadow Recovery)
-    public double DarkAreaBoost { get; set; } = 0.0;       // 0..100% (Black Equalizer — lifts dark areas while pinning highlights)
-    public double DarkAreaRange { get; set; } = 42.0;      // 15..75% (How far into midtones dark-boost reaches)
-    public double NightVisibility { get; set; } = 0.0;     // 0..100% (Ultra-dark floor clarity lift)
+    // Unified Dark-Area Brightening (Hardware 16-bit LUT Black Equalizer + Adaptive Auto Mode)
+    public double DarkAreaBoost { get; set; } = 0.0;          // 0..100% manual dark-area lift
+    public double DarkAreaRange { get; set; } = 44.0;         // 15..75% shadow reach range
+    public bool AdaptiveDarkBoost { get; set; } = false;      // Automatic real-time dark-scene brightening
+    public double AdaptiveDarkMax { get; set; } = 65.0;       // 15..100% max strength when adaptive mode is active
 
     // Per-Channel RGB Gamma (Hardware 1D LUT)
     public double RedGamma { get; set; } = 1.0;
@@ -97,13 +98,12 @@ public sealed class ColorProfile
     public double BlueOffset { get; set; } = 0.0;
 
     // Tone Curve (Hardware 1D LUT)
-    public double BlackLevel { get; set; } = 0.0;          // -20..+20%
-    public double WhiteLevel { get; set; } = 100.0;        // 70..100%
-    public double ShadowBoost { get; set; } = 0.0;         // -30..+30 fine shadow curve
-    public double SCurveContrast { get; set; } = 0.0;      // -30..+30 filmic S-curve
+    public double BlackLevel { get; set; } = 0.0;             // -20..+20%
+    public double WhiteLevel { get; set; } = 100.0;           // 70..100%
+    public double SCurveContrast { get; set; } = 0.0;         // -30..+30 filmic S-curve
 
     // Eye Care & Filters (DWM GPU Matrix)
-    public double BlueLightFilter { get; set; } = 0.0;     // 0..100%
+    public double BlueLightFilter { get; set; } = 0.0;        // 0..100%
     public ColorFilterMode FilterMode { get; set; } = ColorFilterMode.None;
 
     public ColorProfile Clone() => (ColorProfile)MemberwiseClone();
@@ -119,8 +119,9 @@ public sealed class ColorProfile
         TemperatureKelvin = 6500.0;
         Tint = 0.0;
         DarkAreaBoost = 0.0;
-        DarkAreaRange = 42.0;
-        NightVisibility = 0.0;
+        DarkAreaRange = 44.0;
+        AdaptiveDarkBoost = false;
+        AdaptiveDarkMax = 65.0;
         RedGamma = 1.0;
         GreenGamma = 1.0;
         BlueGamma = 1.0;
@@ -132,7 +133,6 @@ public sealed class ColorProfile
         BlueOffset = 0.0;
         BlackLevel = 0.0;
         WhiteLevel = 100.0;
-        ShadowBoost = 0.0;
         SCurveContrast = 0.0;
         BlueLightFilter = 0.0;
         FilterMode = ColorFilterMode.None;
@@ -145,10 +145,9 @@ public sealed class ColorProfile
             && Math.Abs(GreenGamma - 1.0) < 0.005
             && Math.Abs(BlueGamma - 1.0) < 0.005
             && Math.Abs(DarkAreaBoost) < 0.05
-            && Math.Abs(NightVisibility) < 0.05
+            && !AdaptiveDarkBoost
             && Math.Abs(BlackLevel) < 0.05
             && Math.Abs(WhiteLevel - 100.0) < 0.05
-            && Math.Abs(ShadowBoost) < 0.05
             && Math.Abs(SCurveContrast) < 0.05;
     }
 }
@@ -166,7 +165,8 @@ public sealed class GameProfileRule
 {
     public string GameName { get; set; } = string.Empty;
     public string ProcessName { get; set; } = string.Empty;    // e.g., "cs2.exe"
-    public string ExecutablePath { get; set; } = string.Empty; // Full path for real icon extraction
+    public string ExecutablePath { get; set; } = string.Empty; // Full path to game .exe
+    public string IconPath { get; set; } = string.Empty;       // Optional official artwork/icon file (Steam librarycache / .ico / .png)
     public string Source { get; set; } = "PC";                 // Steam, Epic, Riot, PC
     public string PresetName { get; set; } = string.Empty;
     public bool UseCustomProfile { get; set; } = false;

@@ -30,6 +30,7 @@ public sealed class ColorEngine : IDisposable
     private bool _disposed;
 
     private ColorProfile _lastProfile = new();
+    private double _lastAdaptiveBoost;
     private bool _isEnabled = true;
     private bool _isComparingOriginal;
     private string? _targetDisplayDevice;
@@ -91,13 +92,14 @@ public sealed class ColorEngine : IDisposable
         }
     }
 
-    public void Apply(ColorProfile profile, bool enabled, string? targetDisplayDevice = null, bool comparingOriginal = false)
+    public void Apply(ColorProfile profile, bool enabled, string? targetDisplayDevice = null, bool comparingOriginal = false, double adaptiveExtraBoost = 0.0)
     {
         lock (_sync)
         {
             if (_disposed) return;
 
             _lastProfile = profile.Clone();
+            _lastAdaptiveBoost = adaptiveExtraBoost;
             _isEnabled = enabled;
             _targetDisplayDevice = targetDisplayDevice;
             _isComparingOriginal = comparingOriginal;
@@ -118,39 +120,57 @@ public sealed class ColorEngine : IDisposable
             }
 
             // 2. Per-Monitor 16-bit Hardware Gamma LUT (gdi32.dll SetDeviceGammaRamp)
-            // While active, ALWAYS enforces OnyxColor's own LUT (even at gamma 1.0 -> pure linear)
-            // so pre-existing GPU control panel curves are cleanly overridden.
-            // On bypass or exit, restores the exact captured pre-launch GPU driver LUT.
-            bool anyLutOk = false;
-            GammaRamp? activeRamp = shouldApply ? GammaRampBuilder.Build(profile) : null;
-
-            foreach (var display in _displays)
-            {
-                bool isSelected = string.IsNullOrEmpty(targetDisplayDevice)
-                    || string.Equals(display.DeviceName, targetDisplayDevice, StringComparison.OrdinalIgnoreCase);
-
-                if (shouldApply && isSelected && activeRamp.HasValue)
-                {
-                    if (GammaRampApi.TrySetGammaRamp(display.DeviceName, activeRamp.Value))
-                        anyLutOk = true;
-                }
-                else
-                {
-                    var restore = _originalRamps.TryGetValue(display.DeviceName, out var orig)
-                        ? orig
-                        : GammaRamp.Identity();
-                    if (GammaRampApi.TrySetGammaRamp(display.DeviceName, restore))
-                        anyLutOk = true;
-                }
-            }
-
-            LastLutApplied = anyLutOk;
+            ApplyLutInternal(profile, shouldApply, targetDisplayDevice, adaptiveExtraBoost);
         }
+    }
+
+    /// <summary>
+    /// Fast path for real-time Adaptive Dark-Scene Brightening: updates only the 16-bit hardware LUT
+    /// without touching the DWM color matrix.
+    /// </summary>
+    public void UpdateAdaptiveLut(double adaptiveExtraBoost)
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _lastAdaptiveBoost = adaptiveExtraBoost;
+            bool shouldApply = _isEnabled && !_isComparingOriginal;
+            if (!shouldApply) return;
+            ApplyLutInternal(_lastProfile, true, _targetDisplayDevice, adaptiveExtraBoost);
+        }
+    }
+
+    private void ApplyLutInternal(ColorProfile profile, bool shouldApply, string? targetDisplayDevice, double adaptiveExtraBoost)
+    {
+        bool anyLutOk = false;
+        GammaRamp? activeRamp = shouldApply ? GammaRampBuilder.Build(profile, adaptiveExtraBoost) : null;
+
+        foreach (var display in _displays)
+        {
+            bool isSelected = string.IsNullOrEmpty(targetDisplayDevice)
+                || string.Equals(display.DeviceName, targetDisplayDevice, StringComparison.OrdinalIgnoreCase);
+
+            if (shouldApply && isSelected && activeRamp.HasValue)
+            {
+                if (GammaRampApi.TrySetGammaRamp(display.DeviceName, activeRamp.Value))
+                    anyLutOk = true;
+            }
+            else
+            {
+                var restore = _originalRamps.TryGetValue(display.DeviceName, out var orig)
+                    ? orig
+                    : GammaRamp.Identity();
+                if (GammaRampApi.TrySetGammaRamp(display.DeviceName, restore))
+                    anyLutOk = true;
+            }
+        }
+
+        LastLutApplied = anyLutOk;
     }
 
     public void ReapplyCurrent()
     {
-        Apply(_lastProfile, _isEnabled, _targetDisplayDevice, _isComparingOriginal);
+        Apply(_lastProfile, _isEnabled, _targetDisplayDevice, _isComparingOriginal, _lastAdaptiveBoost);
     }
 
     public void RestoreSystemDefaults()

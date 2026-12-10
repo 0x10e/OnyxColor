@@ -286,7 +286,7 @@ public sealed class TrayMenuWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var iconSrc = GameScannerService.GetGameIcon(rule.ExecutablePath);
+        var iconSrc = GameScannerService.GetGameIcon(rule);
         UIElement iconEl = iconSrc is not null
             ? new System.Windows.Controls.Image { Source = iconSrc, Width = 16, Height = 16, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center }
             : new Border

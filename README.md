@@ -60,9 +60,8 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 | **Hue Shift** | `-180° – +180°` | Luminance-preserving color wheel rotation. |
 | **Tint (Green / Magenta)** | `-50 – +50` | Green/magenta white-point tint balance. |
 | **Blue Light Filter** | `0% – 100%` | Smooth short-wavelength blue light reduction for late-night comfort. |
-| **Dark-Area Brightening (Black Equalizer)** | `0% – 100%` | Lifts dark shadow regions inside the 16-bit hardware LUT while pinning highlights so dark corners become clear without washing out bright areas. |
-| **Shadow Reach Range** | `15% – 75%` | Controls how far into the midtones dark-area brightening extends. |
-| **Night Visibility Floor Lift** | `0% – 100%` | Gently raises near-black luminance floors for ultra-dark maps and night scenes. |
+| **Automatic Dark-Scene Brightening (Adaptive)** | `On / Off` + `15%–100%` | Real-time low-overhead dark-scene analyzer that smoothly boosts 16-bit LUT shadows only when you enter dark rooms/areas and eases back to 0% in bright scenes. |
+| **Manual Dark-Area Brightening & Range** | `0%–100%` / `15%–75%` | Fine-tunes constant shadow lift and midtone reach directly in the 16-bit hardware LUT without washing out highlights. |
 
 > **Tip:** Double-click any slider to reset it instantly. Hold **"Hold: Original Screen"** in the right panel for live before/after comparison.
 
@@ -76,9 +75,9 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 | **Red / Green / Blue Gamma** | `0.40 – 2.80` | Per-channel hardware 1D LUT curves rendered live on the right-side tone graph. |
 | **Red / Green / Blue Gain & Offset** | `0%..200%` / `-30%..+30%` | Independent per-channel white-point gain and shadow lift. |
 
-### 3. Always-Visible Right-Panel Game Detection
+### 3. Dedicated Game Detection (`Games` Tab)
 
-- **Real Game Icons & Clean Discovery** — Click **`Detect Games`** in the right panel to discover installed **Steam**, **Epic Games**, and **Riot Games** titles with their real `.exe` icons, or add any app via **`+ .exe`** or **`Running`**.
+- **Official Game Icons & Clean Discovery** — Click **`Detect Games`** in the dedicated **`Games`** tab to discover installed **Steam**, **Epic Games**, and **Riot Games** titles with official high-res Steam/shell icons, or add any app via **`+ .exe`** or **`Running`**.
 - **Active Only When a Game Is Open** — Enable **`Active only when a game is open`** to keep your normal desktop colors untouched and activate OnyxColor exclusively while one of your configured games is running in the foreground.
 - **No Forced Presets** — Built-in color modes stay clean and neutral (`Default`, `Vivid`, `Ultra Vivid`, `Dark Boost`, `Cinema`, `Night Comfort`, `Mono`). Detected games remain unconfigured until you click **`Tune`** to create a personal profile for that game.
 - **Zero-CPU Auto-Switch** — Powered by Win32 `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` (0% idle CPU). Applies your tuned profile when the game gains focus and restores your desktop profile on Alt+Tab.
@@ -104,16 +103,19 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/screenshot-color.png" alt="Color & Right-Panel Game Detection" /><br /><sub><strong>Color &amp; Game Detection</strong> — 0–300% vibrance, live LUT curve &amp; detected games with real icons</sub></td>
-    <td width="50%"><img src="docs/images/screenshot-rgb.png" alt="RGB & Tone Curve" /><br /><sub><strong>RGB &amp; Tone Curve</strong> — Black Equalizer, S-Curve &amp; per-channel gamma</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-color.png" alt="Color & Adaptive Dark-Area Brightening" /><br /><sub><strong>Color &amp; Adaptive Dark Boost</strong> — 0–300% vibrance &amp; automatic dark-scene brightening</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-games.png" alt="Dedicated Games Tab with Official Icons" /><br /><sub><strong>Dedicated Games Tab</strong> — Steam/Epic/Riot discovery with official icons &amp; per-game profiles</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/screenshot-display.png" alt="Display & Filters" /><br /><sub><strong>Display &amp; Filters</strong> — Per-monitor LUT, DDC/CI backlight &amp; color filters</sub></td>
-    <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Settings & Languages" /><br /><sub><strong>Settings</strong> — 8 languages, Windows startup &amp; hardware diagnostics</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-rgb.png" alt="RGB & Tone Curve" /><br /><sub><strong>RGB &amp; Tone Curve</strong> — S-Curve &amp; per-channel 16-bit LUT calibration</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-hotkeys.png" alt="Customizable Saved Profile Hotkeys" /><br /><sub><strong>Custom Hotkeys</strong> — Bind any key to switch between your saved profiles</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/screenshot-hotkeys.png" alt="Customizable Color Mode Hotkeys" /><br /><sub><strong>Custom Hotkeys</strong> — Bind any key to switch between color modes live</sub></td>
-    <td width="50%" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom Taskbar Tray Menu" width="250" /><br /><sub><strong>Custom Obsidian Taskbar Tray Menu</strong> — Game detection toggle, real game icons &amp; quick presets</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-display.png" alt="Display & Filters" /><br /><sub><strong>Display &amp; Filters</strong> — Per-monitor LUT, serialized DDC/CI &amp; color filters</sub></td>
+    <td width="50%"><img src="docs/images/screenshot-settings.png" alt="Settings & GitHub Auto-Updates" /><br /><sub><strong>Settings &amp; Auto-Updates</strong> — 8 languages, startup &amp; automatic GitHub Releases updater</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/images/screenshot-tray.png" alt="Custom Taskbar Tray Menu" width="250" /><br /><sub><strong>Custom Obsidian Taskbar Tray Menu</strong> — Game detection toggle, official game icons &amp; quick presets</sub></td>
   </tr>
 </table>
 
