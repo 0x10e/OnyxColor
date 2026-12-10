@@ -131,7 +131,6 @@ public partial class MainWindow : Window
             LblSecCore.Text = Loc.T("sec_core");
             LblSecCoreHint.Text = Loc.T("sec_core_hint");
             SliderVibrance.Label = Loc.T("sl_vibrance");
-            SliderExposure.Label = Loc.T("sl_exposure");
             SliderBrightness.Label = Loc.T("sl_brightness");
             SliderContrast.Label = Loc.T("sl_contrast");
             SliderGamma.Label = Loc.T("sl_gamma");
@@ -275,7 +274,6 @@ public partial class MainWindow : Window
         var blueBrush = (System.Windows.Media.Brush)FindResource("AccentBlue");
 
         SliderVibrance.ValueFormatter = v => $"{v:0}%";
-        SliderExposure.ValueFormatter = v => v > 0.005 ? $"+{v:0.00} EV" : $"{v:0.00} EV";
         SliderBrightness.ValueFormatter = v => v > 0 ? $"+{v:0}%" : $"{v:0}%";
         SliderContrast.ValueFormatter = v => $"{v:0}%";
         SliderGamma.ValueFormatter = v => $"{v:0.00}";
@@ -318,7 +316,6 @@ public partial class MainWindow : Window
         SliderDdcContrast.ValueFormatter = v => $"{v:0}%";
 
         SliderVibrance.ValueChanged += v => MutateProfile(p => p.DigitalVibrance = v);
-        SliderExposure.ValueChanged += v => MutateProfile(p => p.ExposureEv = v);
         SliderBrightness.ValueChanged += v => MutateProfile(p => p.Brightness = v);
         SliderContrast.ValueChanged += v => MutateProfile(p => p.Contrast = v);
         SliderGamma.ValueChanged += v => MutateProfile(p => p.Gamma = v);
@@ -412,7 +409,6 @@ public partial class MainWindow : Window
             }
 
             SliderVibrance.SetValueSilent(p.DigitalVibrance);
-            SliderExposure.SetValueSilent(p.ExposureEv);
             SliderBrightness.SetValueSilent(p.Brightness);
             SliderContrast.SetValueSilent(p.Contrast);
             SliderGamma.SetValueSilent(p.Gamma);

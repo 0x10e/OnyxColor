@@ -49,7 +49,7 @@ Los paneles de control de tarjetas gráficas limitan las funciones a una sola ma
 
 ### 1. Color y Digital Vibrance (Pestaña `Color`)
 - **Digital Vibrance (`0% – 300%`):** Aumento de saturación preservando luminancia Rec.709 directamente en la GPU mediante DWM. `100%` es neutro, `200%` equivale al máximo de NVIDIA y `300%` ofrece saturación extendida para gaming sin alterar los tonos grises.
-- **Exposición (`-1.00 – +1.00 EV`), Brillo y Contraste:** Control lineal de exposición, luminosidad y contraste centrado en el punto medio.
+- **Brillo y Contraste:** Control limpio de luminosidad y contraste centrado en el punto medio.
 - **Gamma Hardware (`0.40 – 2.80`):** Curva LUT de 16 bits y 256 puntos aplicada al monitor.
 - **Temperatura Kelvin (`2500K – 10000K`), Matiz (Hue), Tinte y Filtro de Luz Azul.**
 - **Aclarado Automático de Escenas Oscuras (Adaptativo):** Detector en tiempo real (activable/desactivable) que ilumina suavemente las zonas oscuras en la LUT de 16 bits al entrar en escenas oscuras y regresa a `0%` en escenas brillantes.

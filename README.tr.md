@@ -49,7 +49,6 @@ Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygu
 
 ### 1. Temel Renk & Digital Vibrance (`Renk` Sekmesi)
 - **Digital Vibrance (`%0 – %300`):** Rec.709 parlaklık korumalı GPU doygunluk artışı. `%100` nötr, `%200` NVIDIA maksimumu, `%300` ise oyunlar için genişletilmiş canlılık seviyesidir; gri tonları bozmaz.
-- **Pozlama (`-1.00 – +1.00 EV`):** Fotoğrafik doğrusal pozlama çarpanı (`2^EV`).
 - **Parlaklık & Kontrast:** Dengeli parlaklık ve orta nokta eksenli kontrast kontrolü.
 - **Donanım Gama (`0.40 – 2.80`):** Monitör donanımına 256 noktalı 16-bit LUT eğrisi yazar.
 - **Renk Sıcaklığı (`2500K – 10000K`), Hue, Tint & Mavi Işık Filtresi:** Tam beyaz dengesi ve gece konforu.

@@ -69,7 +69,6 @@ public sealed class ColorProfile
 {
     // Core Color & Digital Vibrance
     public double DigitalVibrance { get; set; } = 100.0;   // 0..300% (100 = neutral)
-    public double ExposureEv { get; set; } = 0.0;          // -1.0..+1.0 EV
     public double Brightness { get; set; } = 0.0;          // -50..+50
     public double Contrast { get; set; } = 100.0;          // 50..200
     public double Gamma { get; set; } = 1.0;               // 0.40..2.80 (16-bit hardware LUT)
@@ -111,7 +110,6 @@ public sealed class ColorProfile
     public void ResetToDefault()
     {
         DigitalVibrance = 100.0;
-        ExposureEv = 0.0;
         Brightness = 0.0;
         Contrast = 100.0;
         Gamma = 1.0;

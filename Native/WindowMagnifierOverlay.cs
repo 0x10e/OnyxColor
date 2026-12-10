@@ -5,7 +5,7 @@ namespace OnyxColor.Native;
 
 /// <summary>
 /// Click-through, zero-injection DWM window-scoped color overlay powered by Windows Magnification API (WC_MAGNIFIER).
-/// Applies the 5x5 GPU color matrix (0-300% Digital Vibrance, Hue, Exposure, Filters) ONLY over the target game's
+/// Applies the 5x5 GPU color matrix (0-300% Digital Vibrance, Hue, Contrast, Filters) ONLY over the target game's
 /// exact window rectangle, leaving other windows and secondary monitors completely unaffected.
 /// </summary>
 public sealed class WindowMagnifierOverlay : IDisposable

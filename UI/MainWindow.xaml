@@ -209,7 +209,6 @@
                                         <TextBlock x:Name="LblSecCoreHint" Grid.Column="1" FontSize="10" Foreground="{StaticResource TextMuted}"/>
                                     </Grid>
                                     <controls:ColorSliderRow x:Name="SliderVibrance" Minimum="0" Maximum="300" DefaultValue="100" TickStep="1"/>
-                                    <controls:ColorSliderRow x:Name="SliderExposure" Minimum="-1.0" Maximum="1.0" DefaultValue="0.0" TickStep="0.02"/>
                                     <controls:ColorSliderRow x:Name="SliderBrightness" Minimum="-50" Maximum="50" DefaultValue="0" TickStep="1"/>
                                     <controls:ColorSliderRow x:Name="SliderContrast" Minimum="50" Maximum="200" DefaultValue="100" TickStep="1"/>
                                     <controls:ColorSliderRow x:Name="SliderGamma" Minimum="0.40" Maximum="2.80" DefaultValue="1.00" TickStep="0.02"/>

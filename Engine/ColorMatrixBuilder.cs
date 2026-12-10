@@ -6,7 +6,7 @@ namespace OnyxColor.Engine;
 /// <summary>
 /// Builds row-vector 5x5 color matrices compatible with Windows DWM Magnification API (MAGCOLOREFFECT).
 /// Convention: [R', G', B', A', 1] = [R, G, B, A, 1] * M.
-/// Supports Digital Vibrance up to 300%, Exposure EV, Kelvin Temperature, Hue, Contrast, RGB Gain/Offset, and Filters.
+/// Supports Digital Vibrance up to 300%, Brightness, Contrast, Kelvin Temperature, Hue, RGB Gain/Offset, and Filters.
 /// </summary>
 public static class ColorMatrixBuilder
 {
@@ -18,8 +18,7 @@ public static class ColorMatrixBuilder
     {
         var m = MagColorEffect.Identity();
 
-        // 1. Photographic Exposure (2^EV) + Color Temperature (Kelvin) + Tint + Blue Light Filter + RGB Gain
-        float exposureMul = MathF.Pow(2f, Math.Clamp((float)p.ExposureEv, -1.5f, 1.5f));
+        // 1. Color Temperature (Kelvin) + Tint + Blue Light Filter + RGB Gain
         var (tempR, tempG, tempB) = KelvinToNormalizedRgb((float)p.TemperatureKelvin);
         float tintFactor = (float)(p.Tint / 100.0); // -0.5..+0.5
         float tintG = 1f - tintFactor * 0.22f;
@@ -31,9 +30,9 @@ public static class ColorMatrixBuilder
         float blG = 1f - blueCut * 0.16f;
         float blB = 1f - blueCut * 0.58f;
 
-        float gainR = exposureMul * (float)(p.RedGain / 100.0) * tempR * tintR * blR;
-        float gainG = exposureMul * (float)(p.GreenGain / 100.0) * tempG * tintG * blG;
-        float gainB = exposureMul * (float)(p.BlueGain / 100.0) * tempB * tintB * blB;
+        float gainR = (float)(p.RedGain / 100.0) * tempR * tintR * blR;
+        float gainG = (float)(p.GreenGain / 100.0) * tempG * tintG * blG;
+        float gainB = (float)(p.BlueGain / 100.0) * tempB * tintB * blB;
 
         if (MathF.Abs(gainR - 1f) > 0.0005f || MathF.Abs(gainG - 1f) > 0.0005f || MathF.Abs(gainB - 1f) > 0.0005f)
         {

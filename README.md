@@ -52,7 +52,6 @@ Built-in GPU control panels lock color features behind vendor-specific drivers, 
 | Setting | Range | What It Does |
 | --- | --- | --- |
 | **Digital Vibrance (Saturation)** | `0% – 300%` | Rec.709 luminance-preserving saturation boost inside the Windows DWM GPU compositor. `100%` is neutral, `200%` matches NVIDIA's cap, and `300%` unlocks extended gaming vibrancy without shifting neutral grays. |
-| **Exposure (EV)** | `-1.00 – +1.00 EV` | Photographic linear exposure multiplier (`2^EV`). |
 | **Brightness** | `-50% – +50%` | Additive luminance offset across RGB channels. |
 | **Contrast** | `50% – 200%` | Midpoint-pivoted (`0.5`) contrast scaling. |
 | **Hardware Gamma (16-bit LUT)** | `0.40 – 2.80` | 256-entry 16-bit curve written directly to your monitor's hardware LUT (`SetDeviceGammaRamp`). |
