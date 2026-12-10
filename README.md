@@ -34,17 +34,17 @@ Built-in GPU control panels and legacy vibrance tools like VibranceGUI lock satu
 
 | Feature | **OnyxColor** | VibranceGUI | NVIDIA / AMD / Intel Panels |
 | --- | :---: | :---: | :---: |
-| **Works on NVIDIA + AMD + Intel (incl. Laptops)** | ✅ Universal | ⚠️ Driver-dependent | ❌ Vendor-locked |
-| **Digital Vibrance Range** | **0% – 300%** | 0% – 100% / 200% | Capped |
-| **Per-Monitor & Game-Window-Only Isolation** | ✅ Keeps 2nd monitor untouched | ❌ Affects display globally | ❌ Global |
+| **Works on NVIDIA + AMD + Intel (incl. Laptops)** | ✅ Universal (DWM + LUT) | ⚠️ NVIDIA & AMD (no Intel / some laptops) | ❌ Vendor-locked |
+| **Digital Vibrance Range** | **0% – 300%** | Driver cap (100% NV / 200% AMD) | Driver cap |
+| **Game-Window-Only & Per-Monitor Isolation** | ✅ Game window or single monitor | ⚠️ Per-display (driver-dependent) | ⚠️ Per-display |
 | **Adaptive Dark-Scene Brightening (Black Equalizer)** | ✅ Real-time + Manual 16-bit LUT | ❌ | ⚠️ Monitor-only |
 | **16-Bit Hardware Gamma, RGB & Filmic S-Curve** | ✅ Full | ❌ | ⚠️ Basic |
-| **Installed Game Auto-Detection (Steam / Epic / Riot)** | ✅ Official icons & zero CPU hook | ⚠️ Manual list + polling | ⚠️ Heavy suite |
+| **Installed Game Auto-Detection (Steam / Epic / Riot)** | ✅ Official icons & zero-CPU hook | ⚠️ Manual list / process picker | ⚠️ Heavy suite |
 | **Custom Hotkeys for Your Saved Profiles** | ✅ Any key / combo | ❌ | ❌ |
 | **Physical Monitor Brightness & Contrast (DDC/CI)** | ✅ With backup & factory reset | ❌ | ❌ |
 | **8 Accessibility Color Filters (FPS, Colorblind, etc.)** | ✅ Instant | ❌ | ❌ |
-| **Background Resource Usage** | **~5 MB RAM · 0.0% CPU** | ~25 MB | 150–500 MB |
-| **Open Source & Auto-Updates** | ✅ MIT + GitHub Releases | ❌ Closed source | ❌ |
+| **Background Resource Usage** | **~5 MB RAM · 0.0% CPU** | Lightweight | 150–500 MB |
+| **Open Source & Auto-Updates** | ✅ MIT + GitHub Auto-Updates | ✅ Open Source (`juv/vibranceGUI`) | ❌ Closed source |
 
 - **GPU-Agnostic Engine** — Runs on any Windows 10/11 graphics adapter via DWM 5×5 GPU color matrices (`Magnification.dll`), per-monitor 16-bit hardware LUTs (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`), and DXGI (`dxgi.dll`).
 - **Clean GPU Override & Restoration** — While OnyxColor is active, it overrides existing GPU driver LUT and color matrix curves so driver profiles never clash. Disabling or exiting OnyxColor restores your exact pre-launch GPU driver settings.
@@ -146,7 +146,7 @@ Built-in GPU control panels and legacy vibrance tools like VibranceGUI lock satu
 ## Frequently Asked Questions (FAQ)
 
 ### How is OnyxColor different from VibranceGUI?
-OnyxColor works universally across **NVIDIA, AMD Radeon, and Intel (including laptops)** without relying on vendor driver APIs, unlocks **0–300% Digital Vibrance**, isolates saturation to **a single monitor or only the active game window** (leaving your second monitor untouched), includes a **16-bit hardware LUT Black Equalizer**, **real-time adaptive dark-scene brightening**, **DDC/CI monitor brightness/contrast with backup**, **custom profile hotkeys**, and is completely **free and open source**.
+Both projects are open source and anti-cheat safe, but while VibranceGUI relies on vendor-specific NVIDIA/AMD driver APIs (leaving out Intel GPUs and many laptops) and focuses strictly on saturation, **OnyxColor** uses native Windows DWM 5×5 GPU matrices and 16-bit hardware LUTs so it works universally across **NVIDIA, AMD Radeon, and Intel (including laptops)**, unlocks **0–300% Digital Vibrance**, isolates saturation to **only the active game window or a single monitor**, and adds **real-time adaptive dark-scene brightening**, **16-bit RGB/Gamma calibration**, **installed game auto-detection with icons**, **DDC/CI monitor brightness & contrast with backup**, **8 color filters**, **custom profile hotkeys**, and **automatic GitHub Releases updates**.
 
 ### Does Digital Vibrance work on AMD and Intel laptops?
 Yes. Because OnyxColor uses native Windows DWM 5×5 GPU color composition (`Magnification.dll`) and 16-bit display LUTs (`gdi32.dll`), it works identically on NVIDIA GeForce, AMD Radeon, Intel UHD/Iris/Arc, and hybrid Optimus/MUX laptops.
