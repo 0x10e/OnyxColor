@@ -34,7 +34,7 @@ public static class UpdateService
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v is null ? new Version(1, 5, 4) : new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+            return v is null ? new Version(1, 5, 5) : new Version(v.Major, v.Minor, Math.Max(0, v.Build));
         }
     }
 

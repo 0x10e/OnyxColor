@@ -7,7 +7,7 @@
   </p>
   <p>
     Works on <strong>NVIDIA</strong>, <strong>AMD Radeon</strong>, and <strong>Intel</strong> GPUs (desktop &amp; laptops) via native Windows graphics APIs.<br />
-    Pure black minimalist interface · 0–300% Digital Vibrance · Per-Monitor &amp; Game-Window Isolation · 16-Bit LUT · DDC/CI · ~5 MB RAM · 0% Idle CPU
+    Pure black minimalist interface · 0–300% Digital Vibrance · Zero-FPS-Loss Per-Monitor Hardware Isolation · 16-Bit LUT · DDC/CI · ~5 MB RAM · 0% Idle CPU
   </p>
 
   <p>
@@ -36,7 +36,7 @@ Built-in GPU control panels and legacy vibrance tools like VibranceGUI lock satu
 | --- | :---: | :---: | :---: |
 | **Works on NVIDIA + AMD + Intel (incl. Laptops)** | ✅ Universal (DWM + LUT) | ⚠️ NVIDIA & AMD (no Intel / some laptops) | ❌ Vendor-locked |
 | **Digital Vibrance Range** | **0% – 300%** | Driver cap (100% NV / 200% AMD) | Driver cap |
-| **Game-Window-Only & Per-Monitor Isolation** | ✅ Game window or single monitor | ⚠️ Per-display (driver-dependent) | ⚠️ Per-display |
+| **Per-Monitor & Game-Monitor Isolation** | ✅ Hardware CSC + 16-bit LUT (0 FPS loss) | ⚠️ Per-display (driver-dependent) | ⚠️ Per-display |
 | **Adaptive Dark-Scene Brightening (Black Equalizer)** | ✅ Real-time + Manual 16-bit LUT | ❌ | ⚠️ Monitor-only |
 | **16-Bit Hardware Gamma, RGB & Filmic S-Curve** | ✅ Full | ❌ | ⚠️ Basic |
 | **Installed Game Auto-Detection (Steam / Epic / Riot)** | ✅ Official icons & zero-CPU hook | ⚠️ Manual list / process picker | ⚠️ Heavy suite |
@@ -46,7 +46,7 @@ Built-in GPU control panels and legacy vibrance tools like VibranceGUI lock satu
 | **Background Resource Usage** | **~5 MB RAM · 0.0% CPU** | Lightweight | 150–500 MB |
 | **Open Source & Auto-Updates** | ✅ MIT + GitHub Auto-Updates | ✅ Open Source (`juv/vibranceGUI`) | ❌ Closed source |
 
-- **GPU-Agnostic Engine** — Runs on any Windows 10/11 graphics adapter via DWM 5×5 GPU color matrices (`Magnification.dll`), per-monitor 16-bit hardware LUTs (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`), and DXGI (`dxgi.dll`).
+- **GPU-Agnostic, Zero-FPS-Loss Engine** — Uses per-monitor GPU hardware display color (`AMD ADL` / `NVIDIA NVAPI`, zero overlay windows, native 180Hz/360Hz+, Exclusive Fullscreen support), native DWM 5×5 GPU color matrices (`Magnification.dll` for extended >200% vibrance & filters), per-monitor 16-bit hardware LUTs (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`), and DXGI (`dxgi.dll`).
 - **Clean GPU Override & Restoration** — While OnyxColor is active, it overrides existing GPU driver LUT and color matrix curves so driver profiles never clash. Disabling or exiting OnyxColor restores your exact pre-launch GPU driver settings.
 - **Anti-Cheat Safe (Zero Injection)** — Never injects DLLs, never hooks DirectX/Vulkan/OpenGL, and never touches game memory. Safe for Counter-Strike 2 (VAC), VALORANT (Vanguard), Apex Legends / Fortnite (EAC), and Call of Duty.
 - **Ultra-Low Footprint** — Releases visual surfaces and trims its working set when minimized to the taskbar tray (**~5 MB working set RAM**, **0.0% idle CPU**, zero polling).

@@ -79,7 +79,7 @@ public sealed class AppController : IDisposable
         {
             if (!_dispatcher.HasShutdownStarted)
                 _dispatcher.BeginInvoke(action);
-        }, _dispatcher);
+        });
 
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _saveDebounceTimer.Tick += (_, _) =>

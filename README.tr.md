@@ -30,7 +30,7 @@
 
 Ekran kartı kontrol panelleri renk ayarlarını tek bir markaya kilitler, doygunluğu sınırlı tutar veya arkaplanda ağır servisler çalıştırır. **OnyxColor**, doğrudan Windows'un yerel grafik ve görüntüleme API'lerini kullanarak NVIDIA, AMD veya Intel fark etmeksizin her bilgisayarda `%0–300` Digital Vibrance, 16-bit donanım LUT eğrileri, gerçek ikonlu oyun tespiti ve fiziksel monitör kontrolünü sistemi yormadan sunar.
 
-- **Her GPU ile Uyumlu** — DWM 5×5 GPU renk matrisi (`Magnification.dll`), monitör bazlı 16-bit donanım LUT (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`) ve DXGI (`dxgi.dll`) kullanır.
+- **Her GPU ile Uyumlu & 0 FPS Kaybı** — Monitör bazlı GPU donanım renk motoru (`AMD ADL` / `NVIDIA NVAPI` — overlay penceresi olmadan 180Hz/360Hz+ ve Exclusive Fullscreen uyumlu), DWM 5×5 GPU renk matrisi (`Magnification.dll`), monitör bazlı 16-bit donanım LUT (`gdi32.dll`), DXVA2 DDC/CI (`dxva2.dll`) ve DXGI (`dxgi.dll`) kullanır.
 - **Ekran Kartı Ayarlarını Temizce Ezer & Geri Yükler** — OnyxColor aktifken mevcut GPU sürücü LUT/matris eğrilerini devre dışı bırakıp yalnızca kendi ayarlarını uygular. Devre dışı bırakıldığında veya kapatıldığında orijinal ekran kartı ayarlarınızı birebir geri yükler.
 - **Sistemi Kullanmaz** — Tepsiye küçültüldüğünde görsel katmanları serbest bırakır (**~5 MB RAM**, **%0.0 boşta CPU**).
 - **8 Dil Desteği** — Windows dilinizi otomatik tanır (**Türkçe, English, Español, Deutsch, Français, Português, Русский, 日本語**).

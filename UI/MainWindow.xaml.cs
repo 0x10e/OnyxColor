@@ -748,7 +748,7 @@ public partial class MainWindow : Window
             : p;
         SwatchPreview.UpdatePreview(previewProfile, active);
 
-        DotMatrix.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.MagnificationReady && active ? "AccentGreen" : "TextMuted");
+        DotMatrix.Fill = (System.Windows.Media.Brush)FindResource((_controller.Engine.MagnificationReady || _controller.Engine.HardwareColorReady) && active ? "AccentGreen" : "TextMuted");
         DotLut.Fill = (System.Windows.Media.Brush)FindResource(_controller.Engine.LastLutApplied && fullActive ? "AccentGreen" : "TextMuted");
 
         if (p.AdaptiveDarkBoost && fullActive)
@@ -1107,7 +1107,10 @@ public partial class MainWindow : Window
         DiagGpuText.Text = !string.IsNullOrWhiteSpace(ShowcaseGpuBadgeOverride)
             ? $"GPU: {ShowcaseGpuBadgeOverride}"
             : $"GPU: {gpu.Name} ({gpu.Vendor}" + (gpu.DedicatedVideoMemoryMb > 0 ? $" · {gpu.DedicatedVideoMemoryMb} MB VRAM)" : ")");
-        DiagApisText.Text = $"API: DWM 5×5 GPU Matrix (0–300%) · GDI 16-bit LUT · Serialized DDC/CI · WinEvent Hook · {_controller.Engine.Displays.Count} Display(s)";
+        string hwPart = _controller.Engine.HardwareColorReady
+            ? $"{_controller.Engine.HardwareColorBackend} Per-Monitor CSC · "
+            : "";
+        DiagApisText.Text = $"API: {hwPart}DWM 5×5 GPU Matrix (0–300%) · GDI 16-bit LUT · Serialized DDC/CI · WinEvent Hook · {_controller.Engine.Displays.Count} Display(s)";
 
         using var proc = Process.GetCurrentProcess();
         double mb = proc.WorkingSet64 / (1024.0 * 1024.0);

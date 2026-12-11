@@ -168,7 +168,7 @@ public sealed class AdaptiveDarkBoostService : IDisposable
             int sw = GetSystemMetrics(SM_CXSCREEN);
             int sh = GetSystemMetrics(SM_CYSCREEN);
             if (_targetWindowHwnd != IntPtr.Zero &&
-                WindowMagnifierOverlay.TryGetVisibleWindowRect(_targetWindowHwnd, out var wRect))
+                DwmAndWindowApi.TryGetVisibleWindowRect(_targetWindowHwnd, out var wRect))
             {
                 sx = wRect.Left;
                 sy = wRect.Top;
