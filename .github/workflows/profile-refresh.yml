@@ -1,0 +1,22 @@
+name: GitHub profilini yenile
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Profil kartının güncellenmesini başlat
+        env:
+          GH_TOKEN: ${{ secrets.PROFILE_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::error::Profil deposunda Actions yazma izni olan PROFILE_REFRESH_TOKEN depo sırrını ekleyin.'
+            exit 1
+          fi
+          gh api --method POST repos/0x10e/0x10e/actions/workflows/profile-stats.yml/dispatches -f ref=main
