@@ -2,6 +2,8 @@ name: GitHub profilini yenile
 
 on:
   push:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions: {}
